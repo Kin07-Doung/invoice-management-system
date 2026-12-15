@@ -30,5 +30,24 @@
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-slate-100/60 text-slate-900 antialiased;
+  font-feature-settings: "cv11", "ss01";
 }
+
+@layer base {
+  /* Data tables: subtle row hover and tidy cell alignment everywhere. */
+  table { @apply border-collapse; }
+  tbody tr { @apply transition-colors; }
+  tbody tr:hover { @apply bg-slate-50/80; }
+  td { vertical-align: middle; }
+  /* The first column is usually a code/ID (invoice no, item code, trip no): keep it on one line. */
+  tbody td:first-child { white-space: nowrap; }
+
+  /* Native date/select controls pick up the brand accent. */
+  input, select, textarea { accent-color: var(--color-brand-600); }
+
+  ::selection { @apply bg-brand-100 text-brand-900; }
+}
+
+/* Slim scrollbars for side navigation and wide tables. */
+.scroll-slim { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent; }

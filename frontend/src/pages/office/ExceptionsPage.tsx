@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchList } from '../../lib/api'
-import { Badge, btnSecondary, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
+import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, Tabs, tdCls, thCls } from '../../components/ui'
 
 const REASONS = ['', 'MELTED', 'WARM', 'DAMAGED', 'WRONG_ITEM', 'REFUSED', 'OTHER']
 
@@ -36,10 +36,11 @@ export default function ExceptionsPage() {
       <PageHeader title={t('nav.exceptions')} subtitle="Failed/partial jobs (auto-rescheduled) and returned products with reasons." />
       <ErrorBox error={active.error} />
 
-      <div className="mb-4 flex gap-2">
-        <button className={btnSecondary} style={tab === 'jobs' ? { background: '#344da1', color: '#fff', borderColor: '#344da1' } : undefined} onClick={() => { setTab('jobs'); setPage(1) }}>Failed &amp; partial jobs</button>
-        <button className={btnSecondary} style={tab === 'returns' ? { background: '#344da1', color: '#fff', borderColor: '#344da1' } : undefined} onClick={() => { setTab('returns'); setPage(1) }}>Product returns</button>
-      </div>
+      <Tabs
+        tabs={[{ key: 'jobs', label: 'Failed & partial jobs' }, { key: 'returns', label: 'Product returns' }]}
+        value={tab}
+        onChange={(key) => { setTab(key as typeof tab); setPage(1) }}
+      />
 
       <Card className="mb-4 p-3">
         {tab === 'jobs' ? (

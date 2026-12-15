@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
-import { Badge, btnSecondary, Card, ErrorBox, inputCls, Loading, money, PageHeader, StatCard, tdCls, thCls, todayLocal } from '../../components/ui'
+import { Icon } from '../../components/Icon'
+import { Badge, btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, inputCls, Loading, money, PageHeader, StatCard, tdCls, thCls, todayLocal } from '../../components/ui'
 
 interface DashboardData {
   date: string
@@ -43,8 +44,8 @@ export default function DashboardPage() {
         actions={(
           <>
             <input type="date" className={inputCls} style={{ width: 180 }} value={date} onChange={(e) => setDate(e.target.value)} />
-            <Link to="/app/uploads" className={btnSecondary}>Upload invoices</Link>
-            <Link to="/app/planning" className={btnSecondary}>Plan trips</Link>
+            <Link to="/app/uploads" className={btnSecondary}><Icon name="upload" className="h-4 w-4" />Upload invoices</Link>
+            <Link to="/app/planning" className={btnPrimary}><Icon name="route" className="h-4 w-4" />Plan trips</Link>
           </>
         )}
       />
@@ -52,19 +53,19 @@ export default function DashboardPage() {
       {summaryQuery.isLoading ? <Loading /> : data && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Jobs scheduled" value={jobsToday} sub={`For ${data.date}`} />
-            <StatCard label="Unassigned jobs" value={data.unassigned_jobs} sub="Need capacity or planning" />
-            <StatCard label="Trips on road" value={data.trips_on_road} sub="Drivers currently out" />
-            <StatCard label="Failed stops today" value={data.failed_stops_today} sub="Auto-rescheduled to next working day" />
-            <StatCard label="Unreturned invoices" value={data.unreturned_invoices} sub="Signed copies still with drivers" />
-            <StatCard label="Open alerts" value={data.open_alerts_for_me} sub="Addressed to you / your role" />
-            <StatCard label="Cash to reconcile" value={money(data.cash_to_reconcile.amount)} sub={`${data.cash_to_reconcile.trips} completed trip(s) without handover`} />
-            <StatCard label="Trips today" value={Object.values(data.trips_by_status).reduce((a, b) => a + b, 0)} sub={Object.entries(data.trips_by_status).map(([s, c]) => `${s.replaceAll('_', ' ')}: ${c}`).join(' · ') || 'No trips yet'} />
+            <StatCard icon="package" tone="brand" label="Jobs scheduled" value={jobsToday} sub={`For ${data.date}`} />
+            <StatCard icon="alert" tone={data.unassigned_jobs > 0 ? 'amber' : 'slate'} label="Unassigned jobs" value={data.unassigned_jobs} sub="Need capacity or planning" />
+            <StatCard icon="truck" tone="sky" label="Trips on road" value={data.trips_on_road} sub="Drivers currently out" />
+            <StatCard icon="xCircle" tone={data.failed_stops_today > 0 ? 'red' : 'slate'} label="Failed stops today" value={data.failed_stops_today} sub="Auto-rescheduled to next working day" />
+            <StatCard icon="invoice" tone="violet" label="Unreturned invoices" value={data.unreturned_invoices} sub="Signed copies still with drivers" />
+            <StatCard icon="bell" tone={data.open_alerts_for_me > 0 ? 'red' : 'slate'} label="Open alerts" value={data.open_alerts_for_me} sub="Addressed to you / your role" />
+            <StatCard icon="money" tone="leaf" label="Cash to reconcile" value={money(data.cash_to_reconcile.amount)} sub={`${data.cash_to_reconcile.trips} completed trip(s) without handover`} />
+            <StatCard icon="route" tone="brand" label="Trips today" value={Object.values(data.trips_by_status).reduce((a, b) => a + b, 0)} sub={Object.entries(data.trips_by_status).map(([s, c]) => `${s.replaceAll('_', ' ')}: ${c}`).join(' · ') || 'No trips yet'} />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-2">
             <Card>
-              <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Jobs by type &amp; status</h2>
+              <CardHeader title="Jobs by type & status" subtitle={`Delivery jobs scheduled for ${data.date}`} />
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead><tr><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thCls}>Count</th></tr></thead>
@@ -78,14 +79,14 @@ export default function DashboardPage() {
                         </tr>
                       )))}
                     {Object.keys(data.jobs_by_type_status).length === 0 && (
-                      <tr><td className={tdCls} colSpan={3}>No jobs scheduled for this date.</td></tr>
+                      <tr><td colSpan={3}><Empty text="No jobs scheduled for this date." /></td></tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </Card>
             <Card>
-              <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Trip status</h2>
+              <CardHeader title="Trip status" subtitle="Trips by stage for the selected date" actions={<Link to="/app/trips" className={btnSecondary}>View trips</Link>} />
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead><tr><th className={thCls}>Status</th><th className={thCls}>Trips</th></tr></thead>
@@ -97,7 +98,7 @@ export default function DashboardPage() {
                       </tr>
                     ))}
                     {Object.keys(data.trips_by_status).length === 0 && (
-                      <tr><td className={tdCls} colSpan={2}>No trips for this date yet. Run trip planning to create them.</td></tr>
+                      <tr><td colSpan={2}><Empty text="No trips for this date yet. Run trip planning to create them." /></td></tr>
                     )}
                   </tbody>
                 </table>

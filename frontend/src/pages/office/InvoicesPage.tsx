@@ -90,8 +90,8 @@ export default function InvoicesPage() {
               <tbody>
                 {(listQuery.data?.items ?? []).map((inv: any) => (
                   <tr key={inv.id} onClick={() => setSelectedId(inv.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === inv.id ? 'bg-brand-50' : ''}`}>
-                    <td className={tdCls}><span className="font-medium">{inv.invoice_no}</span><div className="text-xs text-slate-400">Deliver {inv.delivery_date ?? '—'}</div></td>
-                    <td className={tdCls}>{inv.invoice_date}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}><span className="font-medium text-slate-900">{inv.invoice_no}</span><div className="text-xs text-slate-400">Deliver {inv.delivery_date ?? '—'}</div></td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{inv.invoice_date}</td>
                     <td className={tdCls}>{inv.customer?.name ?? '—'}<div className="text-xs text-slate-400">{inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''}</div></td>
                     <td className={tdCls}>{inv.address?.zone?.name ?? '—'}</td>
                     <td className={tdCls}>{money(inv.amount)}</td>

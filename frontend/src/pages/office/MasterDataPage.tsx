@@ -5,7 +5,7 @@ import { api, fetchList, fetchOne } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  Loading, money, num, PageHeader, Pagination, tdCls, thCls,
+  Loading, money, num, PageHeader, Pagination, Tabs, tdCls, thCls,
 } from '../../components/ui'
 
 type FieldType = 'text' | 'number' | 'select' | 'checkbox' | 'time' | 'date' | 'textarea' | 'days' | 'password'
@@ -181,16 +181,7 @@ export default function MasterDataPage() {
   return (
     <div>
       <PageHeader title={t('nav.master')} subtitle="Products, customers & branches, zones, trucks, drivers and holidays." />
-      <div className="mb-4 flex flex-wrap gap-2">
-        {configs.map((c) => (
-          <button
-            key={c.key}
-            className={btnSecondary}
-            style={tab === c.key ? { background: '#344da1', color: '#fff', borderColor: '#344da1' } : undefined}
-            onClick={() => setTab(c.key)}
-          >{c.label}</button>
-        ))}
-      </div>
+      <Tabs tabs={configs.map((c) => ({ key: c.key, label: c.label }))} value={tab} onChange={setTab} />
       {tab === 'products' && can('master.manage') && <ProductImport />}
       <EntitySection key={activeConfig.key} config={activeConfig} />
       {tab === 'customers' && selectedCustomerId !== null && (
