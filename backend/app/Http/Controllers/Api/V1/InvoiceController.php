@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Enums\InvoiceStatus;
+use App\Enums\JobStatus;
+use App\Exceptions\BusinessRuleException;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\InvoiceResource;
+use App\Models\Invoice;
+use App\Models\Trip;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+class InvoiceController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $q = Invoice::query()
+            ->with([
+                'customer.defaultAddress.zone',
+                'address.zone',
+                'jobs:id,invoice_id,delivery_type,scheduled_date,status,trip_stop_id,attempt_no',
+            ])
+            ->latest('id');
+
+        if ($search = $request->query('search')) {
+            $q->where(function ($w) use ($search) {
+                $w->where('invoice_no', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")
+                        ->orWhere('customer_code', 'like', "%{$search}%"));
+            });
+        }
+        if ($status = $request->query('status')) {
+            $q->where('status', $status);
+        }
+        if ($terms = $request->query('payment_terms')) {
+            $q->where('payment_terms', $terms);
+        }
+        if ($customerId = $request->query('customer_id')) {
+            $q->where('customer_id', $customerId);
+        }
+        if ($type = $request->query('delivery_type')) {
+            $q->whereHas('jobs', fn ($j) => $j->where('delivery_type', $type)
+                ->whereNotIn('status', [JobStatus::RESCHEDULED->value, JobStatus::CANCELLED->value]));
+        }
+        if ($zoneId = $request->query('zone_id')) {
+            $q->whereHas('address', fn ($a) => $a->where('zone_id', $zoneId));
+        }
+        if ($from = $request->query('date_from')) {
+            $q->whereDate('invoice_date', '>=', $from);
+        }
+        if ($to = $request->query('date_to')) {
+            $q->whereDate('invoice_date', '<=', $to);
+        }
+
+        $perPage = min(100, max(1, (int) $request->query('per_page', 25)));
+
+        return InvoiceResource::collection($q->paginate($perPage))->response();
+    }
+
+    public function show(Invoice $invoice): JsonResponse
+    {
+        Gate::authorize('view', $invoice);
+
+        return response()->json(['data' => new InvoiceResource(
+            $invoice->load([
+                'customer.defaultAddress.zone',
+                'address.zone',
+                'lines.product',
+                'jobs.stop.trip.truck',
+                'jobs.stop.trip.driver',
+                'jobs.result',
+                'invoiceReturn',
+                'statusHistory',
+            ])
+        )]);
+    }
+
+    /** Cancel an invoice and its still-open jobs (permission: invoices.cancel). */
+    public function cancel(Request $request, Invoice $invoice): JsonResponse
+    {
+        abort_unless($request->user()->can('invoices.cancel'), 403);
+
+        if ($invoice->status->isPostDelivery()) {
+            throw new BusinessRuleException(
+                "Invoice in status {$invoice->status->value} cannot be cancelled.", 'INVOICE_POST_DELIVERY');
+        }
+
+        $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+
+        DB::transaction(function () use ($request, $invoice) {
+            $affectedTripIds = [];
+            foreach ($invoice->jobs()->with('stop')->get() as $job) {
+                if ($job->stop?->trip_id) {
+                    $affectedTripIds[] = $job->stop->trip_id;
+                }
+                if (in_array($job->status, [JobStatus::PENDING, JobStatus::SCHEDULED, JobStatus::UNASSIGNED, JobStatus::ASSIGNED], true)) {
+                    $job->trip_stop_id = null;
+                    $job->status = JobStatus::CANCELLED;
+                    $job->save();
+                }
+            }
+            $invoice->withStatusNote($request->input('reason'))->save();
+            $invoice->status = InvoiceStatus::CANCELLED;
+            $invoice->save();
+
+            foreach (array_unique($affectedTripIds) as $tripId) {
+                Trip::find($tripId)?->refreshTotals();
+            }
+        });
+
+        return response()->json(['data' => new InvoiceResource($invoice->fresh()->load('jobs'))]);
+    }
+}

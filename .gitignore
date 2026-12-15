@@ -1,0 +1,30 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Backend (Laravel)
+backend/vendor/
+backend/.env
+backend/.phpunit.result.cache
+backend/bootstrap/cache/*.php
+backend/storage/*.key
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/testing/*
+backend/storage/framework/views/*
+backend/storage/logs/*
+backend/public/storage
+backend/public/hot
+backend/node_modules/
+
+# Frontend (React/Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
+
+# Local tooling
+.kilo/
+phpunit.xml.bak

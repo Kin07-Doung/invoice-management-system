@@ -1,0 +1,605 @@
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { api, fetchList, fetchOne } from '../../lib/api'
+import { useAuth } from '../../context/AuthContext'
+import {
+  Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
+  Loading, money, num, PageHeader, Pagination, tdCls, thCls,
+} from '../../components/ui'
+
+type FieldType = 'text' | 'number' | 'select' | 'checkbox' | 'time' | 'date' | 'textarea' | 'days' | 'password'
+
+interface FieldSpec {
+  name: string
+  label: string
+  type?: FieldType
+  required?: boolean
+  placeholder?: string
+  step?: string
+  options?: Array<{ value: string; label: string }>
+}
+
+interface ColumnSpec {
+  key: string
+  label: string
+  render?: (row: any) => ReactNode
+}
+
+interface EntityConfig {
+  key: string
+  label: string
+  endpoint: string
+  managePermission: string
+  columns: ColumnSpec[]
+  fields: FieldSpec[]
+  onRowClick?: (row: any) => void
+}
+
+const yesNo = (v: any) => (v ? 'Yes' : 'No')
+const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
+
+export default function MasterDataPage() {
+  const { t } = useTranslation()
+  const [tab, setTab] = useState('products')
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null)
+  const { can } = useAuth()
+
+  const zonesQuery = useQuery({ queryKey: ['md-zones'], queryFn: () => fetchList<any>('/api/v1/zones', { per_page: 100 }) })
+  const driversQuery = useQuery({ queryKey: ['md-drivers'], queryFn: () => fetchList<any>('/api/v1/drivers', { per_page: 100 }) })
+  const usersQuery = useQuery({
+    queryKey: ['md-users'],
+    queryFn: () => fetchList<any>('/api/v1/users', { per_page: 100 }),
+    enabled: can('users.manage'),
+  })
+
+  const zones = zonesQuery.data?.items ?? []
+  const drivers = driversQuery.data?.items ?? []
+  const users = usersQuery.data?.items ?? []
+
+  const configs: EntityConfig[] = useMemo(() => [
+    {
+      key: 'products', label: 'Products', endpoint: '/api/v1/products', managePermission: 'master.manage',
+      columns: [
+        { key: 'item_code', label: 'Item code' },
+        { key: 'name', label: 'Name' },
+        { key: 'delivery_type', label: 'Type', render: (r) => <Badge value={r.delivery_type} /> },
+        { key: 'unit', label: 'Unit', render: (r) => dash(r.unit) },
+        { key: 'carton_qty', label: 'Cartons / unit', render: (r) => num(r.carton_qty) },
+        { key: 'weight_kg', label: 'Kg / unit', render: (r) => num(r.weight_kg, 2) },
+        { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
+      ],
+      fields: [
+        { name: 'item_code', label: 'Item code', required: true },
+        { name: 'name', label: 'Name', required: true },
+        { name: 'delivery_type', label: 'Delivery type', type: 'select', options: [{ value: 'F', label: 'Frozen (F)' }, { value: 'C', label: 'Chill (C)' }, { value: 'N', label: 'Normal (N)' }] },
+        { name: 'unit', label: 'Unit' },
+        { name: 'carton_qty', label: 'Cartons per unit', type: 'number', step: 'any' },
+        { name: 'weight_kg', label: 'Weight (kg)', type: 'number', step: 'any' },
+        { name: 'volume_carton_equiv', label: 'Volume carton equiv.', type: 'number', step: 'any' },
+        { name: 'active', label: 'Active', type: 'checkbox' },
+      ],
+    },
+    {
+      key: 'customers', label: 'Customers', endpoint: '/api/v1/customers', managePermission: 'customers.manage',
+      onRowClick: (row) => setSelectedCustomerId(row.id),
+      columns: [
+        { key: 'customer_code', label: 'Code' },
+        { key: 'name', label: 'Name' },
+        { key: 'phone', label: 'Phone', render: (r) => dash(r.phone) },
+        { key: 'payment_terms', label: 'Terms', render: (r) => dash(r.payment_terms) },
+        { key: 'credit_limit', label: 'Credit limit', render: (r) => money(r.credit_limit) },
+        { key: 'delivery_days', label: 'Delivery days', render: (r) => (r.delivery_days ?? []).join(', ') || '—' },
+        { key: 'default_address', label: 'Default zone', render: (r) => r.default_address?.zone?.name ?? '—' },
+        { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
+      ],
+      fields: [
+        { name: 'customer_code', label: 'Customer code', required: true },
+        { name: 'name', label: 'Name', required: true },
+        { name: 'phone', label: 'Phone' },
+        { name: 'telegram_chat_id', label: 'Telegram chat ID' },
+        { name: 'payment_terms', label: 'Payment terms', type: 'select', options: [{ value: 'COD', label: 'COD' }, { value: 'CREDIT', label: 'Credit' }] },
+        { name: 'credit_days', label: 'Credit days', type: 'number' },
+        { name: 'credit_limit', label: 'Credit limit (USD)', type: 'number', step: 'any' },
+        { name: 'default_receiving_start', label: 'Default receiving from', type: 'time' },
+        { name: 'default_receiving_end', label: 'Default receiving to', type: 'time' },
+        { name: 'delivery_days', label: 'Delivery days (Mon–Sun)', type: 'days' },
+        { name: 'salesperson_id', label: 'Salesperson', type: 'select', options: users.map((u: any) => ({ value: String(u.id), label: `${u.name} (${u.email})` })) },
+        { name: 'active', label: 'Active', type: 'checkbox' },
+      ],
+    },
+    {
+      key: 'zones', label: 'Zones', endpoint: '/api/v1/zones', managePermission: 'master.manage',
+      columns: [
+        { key: 'name', label: 'Zone' },
+        { key: 'route_order', label: 'Route order' },
+        { key: 'notes', label: 'Notes', render: (r) => dash(r.notes) },
+        { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
+      ],
+      fields: [
+        { name: 'name', label: 'Zone name', required: true },
+        { name: 'route_order', label: 'Route order', type: 'number' },
+        { name: 'notes', label: 'Notes', type: 'textarea' },
+        { name: 'active', label: 'Active', type: 'checkbox' },
+      ],
+    },
+    {
+      key: 'trucks', label: 'Trucks', endpoint: '/api/v1/trucks', managePermission: 'master.manage',
+      columns: [
+        { key: 'plate_no', label: 'Plate' },
+        { key: 'truck_type', label: 'Truck type' },
+        { key: 'capacity_cartons', label: 'Capacity (cartons)', render: (r) => num(r.capacity_cartons) },
+        { key: 'capacity_kg', label: 'Capacity (kg)', render: (r) => num(r.capacity_kg, 2) },
+        { key: 'max_stops', label: 'Max stops', render: (r) => dash(r.max_stops) },
+        { key: 'default_driver', label: 'Default driver', render: (r) => r.default_driver?.name ?? '—' },
+        { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
+      ],
+      fields: [
+        { name: 'plate_no', label: 'Plate no.', required: true },
+        { name: 'truck_type', label: 'Truck type', type: 'select', required: true, options: [{ value: 'FREEZER', label: 'Freezer' }, { value: 'CHILL', label: 'Chill' }, { value: 'NORMAL', label: 'Normal' }] },
+        { name: 'capacity_cartons', label: 'Capacity (cartons)', type: 'number', step: 'any' },
+        { name: 'capacity_kg', label: 'Capacity (kg)', type: 'number', step: 'any' },
+        { name: 'max_stops', label: 'Max stops (blank = default)', type: 'number' },
+        { name: 'default_driver_id', label: 'Default driver', type: 'select', options: drivers.map((d: any) => ({ value: String(d.id), label: d.name })) },
+        { name: 'active', label: 'Active', type: 'checkbox' },
+      ],
+    },
+    {
+      key: 'drivers', label: 'Drivers', endpoint: '/api/v1/drivers', managePermission: 'master.manage',
+      columns: [
+        { key: 'name', label: 'Name' },
+        { key: 'phone', label: 'Phone', render: (r) => dash(r.phone) },
+        { key: 'telegram_chat_id', label: 'Telegram', render: (r) => dash(r.telegram_chat_id) },
+        { key: 'user', label: 'Login', render: (r) => r.user?.email ?? (r.user_id ? `User #${r.user_id}` : 'No login') },
+        { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
+      ],
+      fields: [
+        { name: 'name', label: 'Driver name', required: true },
+        { name: 'phone', label: 'Phone (driver login)' },
+        { name: 'telegram_chat_id', label: 'Telegram chat ID' },
+        { name: 'user_id', label: 'Link existing user', type: 'select', options: users.map((u: any) => ({ value: String(u.id), label: `${u.name} (${u.email})` })) },
+        { name: 'email', label: 'New login email (optional)', placeholder: 'driver@ckb.local' },
+        { name: 'password', label: 'New login password (optional)', type: 'password' },
+        { name: 'active', label: 'Active', type: 'checkbox' },
+      ],
+    },
+    {
+      key: 'holidays', label: 'Holidays', endpoint: '/api/v1/holidays', managePermission: 'master.manage',
+      columns: [
+        { key: 'date', label: 'Date' },
+        { key: 'name', label: 'Holiday name' },
+      ],
+      fields: [
+        { name: 'date', label: 'Date', type: 'date', required: true },
+        { name: 'name', label: 'Name', required: true },
+      ],
+    },
+  ], [drivers, users])
+
+  const activeConfig = configs.find((c) => c.key === tab) ?? configs[0]
+
+  return (
+    <div>
+      <PageHeader title={t('nav.master')} subtitle="Products, customers & branches, zones, trucks, drivers and holidays." />
+      <div className="mb-4 flex flex-wrap gap-2">
+        {configs.map((c) => (
+          <button
+            key={c.key}
+            className={btnSecondary}
+            style={tab === c.key ? { background: '#344da1', color: '#fff', borderColor: '#344da1' } : undefined}
+            onClick={() => setTab(c.key)}
+          >{c.label}</button>
+        ))}
+      </div>
+      {tab === 'products' && can('master.manage') && <ProductImport />}
+      <EntitySection key={activeConfig.key} config={activeConfig} />
+      {tab === 'customers' && selectedCustomerId !== null && (
+        <CustomerAddresses customerId={selectedCustomerId} zones={zones} canManage={can('customers.manage')} />
+      )}
+    </div>
+  )
+}
+
+function defaultForm(fields: FieldSpec[]): Record<string, any> {
+  const initial: Record<string, any> = {}
+  for (const f of fields) {
+    if (f.type === 'checkbox') initial[f.name] = true
+    else if (f.type === 'days') initial[f.name] = [1, 2, 3, 4, 5, 6]
+    else initial[f.name] = ''
+  }
+  return initial
+}
+
+function buildPayload(fields: FieldSpec[], form: Record<string, any>, editingId: number | null): Record<string, any> {
+  const payload: Record<string, any> = {}
+  for (const f of fields) {
+    const value = form[f.name]
+    if (f.type === 'checkbox') payload[f.name] = Boolean(value)
+    else if (f.type === 'days') payload[f.name] = (Array.isArray(value) ? value : []).map(Number).sort((a: number, b: number) => a - b)
+    else if (f.type === 'number') payload[f.name] = value === '' || value === null || value === undefined ? null : Number(value)
+    else if (f.name.endsWith('_id')) payload[f.name] = value === '' || value === null || value === undefined ? null : Number(value)
+    else if (f.required) payload[f.name] = value ?? ''
+    else payload[f.name] = value === '' || value === undefined ? null : value
+  }
+  if (editingId !== null) {
+    if (payload.password === null || payload.password === '') delete payload.password
+    if (payload.email === null || payload.email === '') delete payload.email
+  } else {
+    if (!payload.password) delete payload.password
+    if (!payload.email) delete payload.email
+  }
+  return payload
+}
+
+function EntitySection({ config }: { config: EntityConfig }) {
+  const queryClient = useQueryClient()
+  const { can } = useAuth()
+  const canManage = can(config.managePermission)
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [form, setForm] = useState<Record<string, any>>(() => defaultForm(config.fields))
+  const [message, setMessage] = useState('')
+
+  const listQuery = useQuery({
+    queryKey: ['master', config.key, page, search],
+    queryFn: () => fetchList<any>(config.endpoint, { page, search: search || undefined, per_page: 25 }),
+  })
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const payload = buildPayload(config.fields, form, editingId)
+      const res = editingId === null
+        ? await api.post(config.endpoint, payload)
+        : await api.put(`${config.endpoint}/${editingId}`, payload)
+      return res.data.data
+    },
+    onSuccess: () => {
+      setMessage(editingId === null ? `${config.label.slice(0, -1)} created.` : 'Changes saved.')
+      setShowForm(false)
+      setEditingId(null)
+      setForm(defaultForm(config.fields))
+      void queryClient.invalidateQueries({ queryKey: ['master', config.key] })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => (await api.delete(`${config.endpoint}/${id}`)).data,
+    onSuccess: () => {
+      setMessage('Deleted.')
+      void queryClient.invalidateQueries({ queryKey: ['master', config.key] })
+    },
+  })
+
+  const startEdit = (row: any) => {
+    const next = defaultForm(config.fields)
+    for (const f of config.fields) {
+      if (f.name === 'password' || f.name === 'email') next[f.name] = ''
+      else if (row[f.name] !== undefined) next[f.name] = row[f.name]
+    }
+    setForm(next)
+    setEditingId(row.id)
+    setShowForm(true)
+    setMessage('')
+  }
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    saveMutation.mutate()
+  }
+
+  const setField = (name: string, value: any) => setForm((prev) => ({ ...prev, [name]: value }))
+
+  return (
+    <>
+      <ErrorBox error={saveMutation.error ?? deleteMutation.error ?? listQuery.error} />
+      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
+
+      {canManage && (
+        <div className="mb-4">
+          <button
+            className={btnPrimary}
+            onClick={() => {
+              setEditingId(null)
+              setForm(defaultForm(config.fields))
+              setShowForm((v) => !v)
+            }}
+          >{showForm ? 'Close form' : `New ${config.label.replace(/s$/, '').toLowerCase()}`}</button>
+        </div>
+      )}
+
+      {showForm && canManage && (
+        <Card className="mb-6 p-4">
+          <h2 className="mb-3 font-semibold">{editingId === null ? 'Create' : 'Edit'} {config.label.toLowerCase().replace(/s$/, '')}</h2>
+          <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {config.fields.map((f) => (
+              <FieldInput key={f.name} field={f} value={form[f.name]} onChange={(v) => setField(f.name, v)} />
+            ))}
+            <div className="flex items-end gap-2">
+              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
+              <button type="button" className={btnSecondary} onClick={() => { setShowForm(false); setEditingId(null) }}>Cancel</button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      <Card>
+        <div className="border-b border-slate-100 p-3">
+          <input className={inputCls} style={{ width: 260 }} placeholder={`Search ${config.label.toLowerCase()}…`} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
+          {config.key === 'customers' && <span className="ml-2 text-xs text-slate-500">Click a customer row to manage branches/addresses.</span>}
+        </div>
+        {listQuery.isLoading ? <Loading /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr>
+                  {config.columns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}
+                  {canManage && <th className={thCls}>Actions</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {(listQuery.data?.items ?? []).map((row: any) => (
+                  <tr
+                    key={row.id}
+                    onClick={() => config.onRowClick?.(row)}
+                    className={`border-t border-slate-100 ${config.onRowClick ? 'cursor-pointer hover:bg-brand-50' : ''}`}
+                  >
+                    {config.columns.map((c) => (
+                      <td key={c.key} className={tdCls}>{c.render ? c.render(row) : dash(row[c.key])}</td>
+                    ))}
+                    {canManage && (
+                      <td className={tdCls}>
+                        <span className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                          <button className={btnSecondary} onClick={() => startEdit(row)}>Edit</button>
+                          <button
+                            className={btnDanger}
+                            disabled={deleteMutation.isPending}
+                            onClick={() => { if (window.confirm('Delete this record?')) deleteMutation.mutate(row.id) }}
+                          >Delete</button>
+                        </span>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {(listQuery.data?.items ?? []).length === 0 && (
+                  <tr><td className={tdCls} colSpan={config.columns.length + (canManage ? 1 : 0)}><Empty text={`No ${config.label.toLowerCase()} found.`} /></td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pagination meta={listQuery.data?.meta} onPage={setPage} />
+      </Card>
+    </>
+  )
+}
+
+function FieldInput({ field, value, onChange }: { field: FieldSpec; value: any; onChange: (v: any) => void }) {
+  const type = field.type ?? 'text'
+  if (type === 'days') {
+    const selected: number[] = Array.isArray(value) ? value : []
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+    return (
+      <div>
+        <span className={labelCls}>{field.label}</span>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {days.map((label, i) => {
+            const day = i + 1
+            return (
+              <label key={day} className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(day)}
+                  onChange={(e) => onChange(e.target.checked ? [...selected, day] : selected.filter((d) => d !== day))}
+                />
+                {label}
+              </label>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+  if (type === 'checkbox') {
+    return (
+      <label className="flex items-center gap-2 self-end pb-2 text-sm">
+        <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
+        {field.label}
+      </label>
+    )
+  }
+  return (
+    <div>
+      <label className={labelCls}>{field.label}{field.required ? ' *' : ''}</label>
+      {type === 'select' ? (
+        <select className={inputCls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} required={field.required}>
+          <option value="">— Select —</option>
+          {(field.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      ) : type === 'textarea' ? (
+        <textarea className={inputCls} rows={2} value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} />
+      ) : (
+        <input
+          className={inputCls}
+          type={type === 'password' ? 'password' : type === 'number' ? 'number' : type}
+          step={field.step}
+          required={field.required}
+          placeholder={field.placeholder}
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </div>
+  )
+}
+
+function CustomerAddresses({ customerId, zones, canManage }: { customerId: number; zones: any[]; canManage: boolean }) {
+  const queryClient = useQueryClient()
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [form, setForm] = useState<Record<string, any>>({
+    branch_name: '', address_code: '', address_text: '', lat: '', lng: '', zone_id: '', receiving_start: '', receiving_end: '', is_default: false,
+  })
+  const [message, setMessage] = useState('')
+
+  const detailQuery = useQuery({
+    queryKey: ['customer-detail', customerId],
+    queryFn: () => fetchOne<any>(`/api/v1/customers/${customerId}`),
+  })
+  const customer = detailQuery.data
+
+  const reset = () => {
+    setEditingId(null)
+    setForm({ branch_name: '', address_code: '', address_text: '', lat: '', lng: '', zone_id: '', receiving_start: '', receiving_end: '', is_default: false })
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const payload: Record<string, any> = {
+        branch_name: form.branch_name || null,
+        address_code: form.address_code || null,
+        address_text: form.address_text,
+        lat: form.lat === '' ? null : Number(form.lat),
+        lng: form.lng === '' ? null : Number(form.lng),
+        zone_id: form.zone_id === '' ? null : Number(form.zone_id),
+        receiving_start: form.receiving_start || null,
+        receiving_end: form.receiving_end || null,
+        is_default: Boolean(form.is_default),
+      }
+      const res = editingId === null
+        ? await api.post(`/api/v1/customers/${customerId}/addresses`, payload)
+        : await api.put(`/api/v1/customers/${customerId}/addresses/${editingId}`, payload)
+      return res.data.data
+    },
+    onSuccess: () => {
+      setMessage(editingId === null ? 'Branch/address added.' : 'Branch/address updated.')
+      reset()
+      void queryClient.invalidateQueries({ queryKey: ['customer-detail', customerId] })
+      void queryClient.invalidateQueries({ queryKey: ['master', 'customers'] })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => (await api.delete(`/api/v1/customers/${customerId}/addresses/${id}`)).data,
+    onSuccess: () => {
+      setMessage('Branch/address deleted.')
+      void queryClient.invalidateQueries({ queryKey: ['customer-detail', customerId] })
+    },
+  })
+
+  const startEdit = (a: any) => {
+    setEditingId(a.id)
+    setForm({
+      branch_name: a.branch_name ?? '', address_code: a.address_code ?? '', address_text: a.address_text ?? '',
+      lat: a.lat ?? '', lng: a.lng ?? '', zone_id: a.zone_id ?? '',
+      receiving_start: (a.receiving_start ?? '').slice(0, 5), receiving_end: (a.receiving_end ?? '').slice(0, 5),
+      is_default: Boolean(a.is_default),
+    })
+  }
+
+  const set = (name: string, value: any) => setForm((prev) => ({ ...prev, [name]: value }))
+
+  return (
+    <Card className="mt-6 p-4">
+      <h2 className="font-semibold">Branches &amp; delivery addresses{customer ? ` — ${customer.name} (${customer.customer_code})` : ''}</h2>
+      <ErrorBox error={saveMutation.error ?? deleteMutation.error} />
+      {message && <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</div>}
+
+      {detailQuery.isLoading ? <Loading /> : (
+        <div className="mt-3 space-y-2">
+          {(customer?.addresses ?? []).map((a: any) => (
+            <div key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <strong>{a.branch_name || a.address_code || 'Branch'}</strong>
+              {a.is_default && <Badge value="DONE">Default</Badge>}
+              <span className="text-slate-600">{a.address_text}</span>
+              <span className="text-xs text-slate-400">{a.zone?.name ?? ''} {a.lat !== null && a.lat !== undefined ? `· ${a.lat}, ${a.lng}` : ''} {a.receiving_start ? `· ${String(a.receiving_start).slice(0, 5)}–${String(a.receiving_end ?? '').slice(0, 5)}` : ''}</span>
+              {canManage && (
+                <span className="ml-auto flex gap-1">
+                  <button className={btnSecondary} onClick={() => startEdit(a)}>Edit</button>
+                  <button className={btnDanger} disabled={deleteMutation.isPending} onClick={() => { if (window.confirm('Delete this branch/address?')) deleteMutation.mutate(a.id) }}>Delete</button>
+                </span>
+              )}
+            </div>
+          ))}
+          {(customer?.addresses ?? []).length === 0 && <Empty text="No delivery addresses yet — add the first branch below (it becomes the default)." />}
+        </div>
+      )}
+
+      {canManage && (
+        <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate() }}>
+          <div><label className={labelCls}>Branch name</label><input className={inputCls} value={form.branch_name} onChange={(e) => set('branch_name', e.target.value)} /></div>
+          <div><label className={labelCls}>Address code</label><input className={inputCls} value={form.address_code} onChange={(e) => set('address_code', e.target.value)} placeholder="Optional — matched from Excel" /></div>
+          <div><label className={labelCls}>Zone</label>
+            <select className={inputCls} value={form.zone_id ?? ''} onChange={(e) => set('zone_id', e.target.value)}>
+              <option value="">— Select —</option>
+              {zones.map((z: any) => <option key={z.id} value={z.id}>{z.name}</option>)}
+            </select>
+          </div>
+          <div className="sm:col-span-2 xl:col-span-3"><label className={labelCls}>Address text *</label><textarea className={inputCls} rows={2} required value={form.address_text} onChange={(e) => set('address_text', e.target.value)} /></div>
+          <div><label className={labelCls}>Latitude</label><input className={inputCls} type="number" step="any" value={form.lat ?? ''} onChange={(e) => set('lat', e.target.value)} /></div>
+          <div><label className={labelCls}>Longitude</label><input className={inputCls} type="number" step="any" value={form.lng ?? ''} onChange={(e) => set('lng', e.target.value)} /></div>
+          <div><label className={labelCls}>Receiving window</label>
+            <span className="flex gap-1">
+              <input type="time" className={inputCls} value={form.receiving_start ?? ''} onChange={(e) => set('receiving_start', e.target.value)} />
+              <input type="time" className={inputCls} value={form.receiving_end ?? ''} onChange={(e) => set('receiving_end', e.target.value)} />
+            </span>
+          </div>
+          <label className="flex items-center gap-2 pb-2 text-sm">
+            <input type="checkbox" checked={Boolean(form.is_default)} onChange={(e) => set('is_default', e.target.checked)} /> Default address
+          </label>
+          <div className="flex items-end gap-2">
+            <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{editingId === null ? 'Add address' : 'Save address'}</button>
+            {editingId !== null && <button type="button" className={btnSecondary} onClick={reset}>Cancel edit</button>}
+          </div>
+        </form>
+      )}
+    </Card>
+  )
+}
+
+/** Bulk product import from Excel (upsert by item_code; bad rows are listed, not fatal). */
+function ProductImport() {
+  const queryClient = useQueryClient()
+  const [file, setFile] = useState<File | null>(null)
+  const importMutation = useMutation({
+    mutationFn: async () => {
+      const form = new FormData()
+      form.append('file', file as File)
+      return (await api.post('/api/v1/products/import', form)).data.data as { created: number; updated: number; skipped?: number; errors: string[] }
+    },
+    onSuccess: () => {
+      setFile(null)
+      void queryClient.invalidateQueries()
+    },
+  })
+  const result = importMutation.data
+
+  return (
+    <Card className="mb-4 p-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-64 flex-1">
+          <label className={labelCls} htmlFor="product-import-file">Bulk import products from Excel (.xlsx)</label>
+          <input id="product-import-file" className={inputCls} type="file" accept=".xlsx,.xls"
+            onChange={(e) => { setFile(e.target.files?.[0] ?? null); importMutation.reset() }} />
+          <p className="mt-1 text-xs text-slate-500">
+            Columns: Item Code, Name, Delivery Type (F/C/N), Unit, Carton Qty, Weight Kg, Volume, Active. Existing item codes are updated.
+          </p>
+        </div>
+        <button className={btnPrimary} disabled={!file || importMutation.isPending} onClick={() => importMutation.mutate()}>
+          {importMutation.isPending ? 'Importing…' : 'Import products'}
+        </button>
+      </div>
+      <ErrorBox error={importMutation.error} />
+      {result && (
+        <div className="mt-3 text-sm">
+          <p className="text-leaf-800">Created {result.created} · Updated {result.updated}{result.errors.length > 0 ? ` · ${result.errors.length} row(s) skipped` : ''}</p>
+          {result.errors.length > 0 && (
+            <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs text-red-700">
+              {result.errors.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}

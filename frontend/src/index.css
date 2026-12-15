@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Khmer", "Noto Sans", ui-sans-system, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  /* CKB brand blue — logo #344DA1 is brand-600. */
+  --color-brand-50: #eef1fa;
+  --color-brand-100: #dce2f4;
+  --color-brand-200: #bac6e9;
+  --color-brand-300: #8d9fd8;
+  --color-brand-400: #5f76c3;
+  --color-brand-500: #4359b0;
+  --color-brand-600: #344da1;
+  --color-brand-700: #2b3f85;
+  --color-brand-800: #24346c;
+  --color-brand-900: #1c2853;
+  --color-brand-950: #131b39;
+
+  /* CKB brand green — logo #06AD4F is leaf-500. */
+  --color-leaf-50: #e8f8ef;
+  --color-leaf-100: #c9eed9;
+  --color-leaf-200: #93ddb3;
+  --color-leaf-300: #56c987;
+  --color-leaf-400: #25b965;
+  --color-leaf-500: #06ad4f;
+  --color-leaf-600: #058f41;
+  --color-leaf-700: #047235;
+  --color-leaf-800: #05592b;
+  --color-leaf-900: #054824;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}

@@ -1,0 +1,167 @@
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { api, fetchList } from '../../lib/api'
+import { useAuth } from '../../context/AuthContext'
+import { Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
+
+const ROLES = ['admin', 'sales', 'dispatcher', 'warehouse', 'driver', 'accounting', 'management']
+
+export default function UsersPage() {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [message, setMessage] = useState('')
+  const [form, setForm] = useState<Record<string, any>>({
+    name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'],
+  })
+
+  const listQuery = useQuery({
+    queryKey: ['office-users', page, search],
+    queryFn: () => fetchList<any>('/api/v1/users', { page, search: search || undefined }),
+  })
+
+  const reset = () => {
+    setEditingId(null)
+    setForm({ name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'] })
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const payload: Record<string, any> = {
+        name: form.name,
+        email: form.email,
+        phone: form.phone || null,
+        locale: form.locale,
+        telegram_chat_id: form.telegram_chat_id || null,
+        active: Boolean(form.active),
+        roles: form.roles,
+      }
+      if (form.password) payload.password = form.password
+      const res = editingId === null
+        ? await api.post('/api/v1/users', payload)
+        : await api.put(`/api/v1/users/${editingId}`, payload)
+      return res.data.data
+    },
+    onSuccess: () => {
+      setMessage(editingId === null ? 'User created.' : 'User updated.')
+      reset()
+      setShowForm(false)
+      void queryClient.invalidateQueries({ queryKey: ['office-users'] })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => (await api.delete(`/api/v1/users/${id}`)).data,
+    onSuccess: () => {
+      setMessage('User deleted.')
+      void queryClient.invalidateQueries({ queryKey: ['office-users'] })
+    },
+  })
+
+  const startEdit = (u: any) => {
+    setEditingId(u.id)
+    setForm({
+      name: u.name ?? '', email: u.email ?? '', phone: u.phone ?? '', password: '',
+      locale: u.locale ?? 'en', telegram_chat_id: u.telegram_chat_id ?? '',
+      active: Boolean(u.active), roles: Array.isArray(u.roles) ? u.roles : [],
+    })
+    setShowForm(true)
+  }
+
+  const set = (name: string, value: any) => setForm((prev) => ({ ...prev, [name]: value }))
+  const toggleRole = (role: string, checked: boolean) =>
+    setForm((prev) => ({
+      ...prev,
+      roles: checked ? [...new Set([...(prev.roles ?? []), role])] : (prev.roles ?? []).filter((r: string) => r !== role),
+    }))
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    saveMutation.mutate()
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title={t('nav.users')}
+        subtitle="Office and driver login accounts with role-based permissions."
+        actions={<button className={btnPrimary} onClick={() => { if (!showForm) reset(); setShowForm((v) => !v) }}>{showForm ? 'Close form' : 'New user'}</button>}
+      />
+      <ErrorBox error={saveMutation.error ?? deleteMutation.error ?? listQuery.error} />
+      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
+
+      {showForm && (
+        <Card className="mb-6 p-4">
+          <h2 className="mb-3 font-semibold">{editingId === null ? 'Create user' : 'Edit user'}</h2>
+          <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div><label className={labelCls}>Full name *</label><input className={inputCls} required value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
+            <div><label className={labelCls}>Email *</label><input className={inputCls} type="email" required value={form.email} onChange={(e) => set('email', e.target.value)} /></div>
+            <div><label className={labelCls}>Phone (login alternative)</label><input className={inputCls} value={form.phone ?? ''} onChange={(e) => set('phone', e.target.value)} /></div>
+            <div><label className={labelCls}>Password {editingId === null ? '*' : '(blank = unchanged)'}</label><input className={inputCls} type="password" required={editingId === null} minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" /></div>
+            <div><label className={labelCls}>Locale</label>
+              <select className={inputCls} value={form.locale} onChange={(e) => set('locale', e.target.value)}>
+                <option value="en">English</option><option value="kh">ខ្មែរ (Khmer)</option>
+              </select>
+            </div>
+            <div><label className={labelCls}>Telegram chat ID</label><input className={inputCls} value={form.telegram_chat_id ?? ''} onChange={(e) => set('telegram_chat_id', e.target.value)} /></div>
+            <div className="sm:col-span-2 xl:col-span-3">
+              <span className={labelCls}>Roles</span>
+              <div className="flex flex-wrap gap-3 text-sm capitalize">
+                {ROLES.map((role) => (
+                  <label key={role} className="flex items-center gap-1">
+                    <input type="checkbox" checked={(form.roles ?? []).includes(role)} onChange={(e) => toggleRole(role, e.target.checked)} />
+                    {role}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-slate-400">Admin has full access. Driver accounts are used by the driver PWA (/driver).</p>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={Boolean(form.active)} onChange={(e) => set('active', e.target.checked)} /> Active
+            </label>
+            <div className="flex items-end gap-2">
+              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save user'}</button>
+              <button type="button" className={btnSecondary} onClick={() => { setShowForm(false); reset() }}>Cancel</button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      <Card>
+        <div className="border-b border-slate-100 p-3">
+          <input className={inputCls} style={{ width: 260 }} placeholder="Search name, email or phone" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
+        </div>
+        {listQuery.isLoading ? <Loading /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead><tr><th className={thCls}>User</th><th className={thCls}>Contact</th><th className={thCls}>Roles</th><th className={thCls}>Active</th><th className={thCls}>Actions</th></tr></thead>
+              <tbody>
+                {(listQuery.data?.items ?? []).map((u: any) => (
+                  <tr key={u.id} className="border-t border-slate-100">
+                    <td className={tdCls}><span className="font-medium">{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}<div className="text-xs text-slate-400">{u.locale}</div></td>
+                    <td className={tdCls}>{u.email}<div className="text-xs text-slate-400">{u.phone ?? ''}</div></td>
+                    <td className={tdCls}><span className="flex flex-wrap gap-1">{(u.roles ?? []).map((r: string) => <Badge key={r} value="PENDING">{r}</Badge>)}</span></td>
+                    <td className={tdCls}>{u.active ? <Badge value="DONE">Active</Badge> : <Badge value="CANCELLED">Inactive</Badge>}</td>
+                    <td className={tdCls}>
+                      <span className="flex gap-1">
+                        <button className={btnSecondary} onClick={() => startEdit(u)}>Edit</button>
+                        <button className={btnDanger} disabled={deleteMutation.isPending || user?.id === u.id} onClick={() => { if (window.confirm('Delete this user?')) deleteMutation.mutate(u.id) }}>Delete</button>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={5}><Empty text="No users found." /></td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pagination meta={listQuery.data?.meta} onPage={setPage} />
+      </Card>
+    </div>
+  )
+}
