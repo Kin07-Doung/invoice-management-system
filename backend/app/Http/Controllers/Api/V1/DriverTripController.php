@@ -198,7 +198,7 @@ class DriverTripController extends Controller
                     'result' => $result,
                     'accepted_qty_json' => $accepted,
                     'returned_qty_json' => $returned,
-                    'return_reason' => $returned !== [] ? $reason->value : ($item['return_reason'] ?? null),
+                    'return_reason' => $returned !== [] || $reasonRaw !== '' ? $reason->value : null,
                     'recorded_by' => $user->id,
                 ]);
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ReturnReason;
 use App\Models\DeliveryJob;
 use App\Models\Invoice;
 use App\Models\Trip;
@@ -223,7 +224,11 @@ class EndToEndFlowTest extends TestCase
         $this->assertSame('COMPLETED', $trip->fresh()->status->value);
 
         $this->app['auth']->forgetGuards();
-        $this->actingAs($dispatcher, 'sanctum')->getJson('/api/v1/exceptions')->assertOk();
+        $this->actingAs($dispatcher, 'sanctum')->getJson('/api/v1/exceptions')->assertOk()
+            ->assertJsonPath('data.0.id', $job->id)
+            ->assertJsonPath('data.0.status', 'RESCHEDULED')
+            ->assertJsonPath('data.0.trip.id', $tripId)
+            ->assertJsonPath('data.0.proof.failure_reason', 'Shop closed');
         $this->getJson('/api/v1/exceptions/returns')->assertOk();
 
         $this->app['auth']->forgetGuards();
@@ -231,6 +236,34 @@ class EndToEndFlowTest extends TestCase
         $this->getJson('/api/v1/dashboard/summary')->assertOk();
         $this->getJson('/api/v1/reports/summary')->assertOk()
             ->assertJsonPath('data.returns_by_product.0.qty', 2);
+    }
+
+    public function test_failed_job_with_free_text_reason_and_no_returned_qty_is_saved_as_other(): void
+    {
+        $invoice = $this->importSample()->first();
+        $dispatcher = $this->user('dispatcher@ckb.local');
+        $date = $invoice->jobs->first()->scheduled_date;
+        $date = is_string($date) ? $date : $date->toDateString();
+        $this->travelTo(Carbon::parse($date.' 07:00:00', 'Asia/Phnom_Penh'));
+
+        $tripId = $this->actingAs($dispatcher, 'sanctum')
+            ->postJson('/api/v1/trips/plan', ['date' => $date, 'type' => 'N'])->assertCreated()->json('data.0.id');
+        $this->postJson("/api/v1/trips/{$tripId}/approve")->assertOk();
+
+        $trip = Trip::with('driver.user', 'stops.jobs')->find($tripId);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($trip->driver->user, 'sanctum');
+        $this->postJson("/api/v1/driver/trips/{$tripId}/start")->assertOk();
+
+        $stop = $trip->stops->first();
+        $job = $stop->jobs->first();
+
+        $this->postJson("/api/v1/driver/stops/{$stop->id}/complete", [
+            'failure_reason' => 'Shop closed',
+            'results' => [['job_id' => $job->id, 'result' => 'FAILED', 'return_reason' => 'Shop closed']],
+        ])->assertOk()->assertJsonPath('data.status', 'FAILED');
+
+        $this->assertSame(ReturnReason::OTHER, $stop->results()->where('delivery_job_id', $job->id)->value('return_reason'));
     }
 
     public function test_state_guards_reject_out_of_order_steps(): void

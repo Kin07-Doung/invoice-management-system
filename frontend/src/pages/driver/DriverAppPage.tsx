@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, apiErrorMessage, fetchList, getDriverToken, setDriverToken } from '../../lib/api'
+import { api, apiErrorMessage, ensureCsrf, fetchList, getDriverToken, setDriverToken } from '../../lib/api'
 import { compressPhoto } from '../../lib/driverMedia'
 import { enqueueAction, flushQueue, formDataToFields, isOfflineError, onQueueChange, pendingActions } from '../../lib/offlineQueue'
 import { BrandLogo, BrandTile } from '../../components/Brand'
@@ -125,6 +125,7 @@ export default function DriverAppPage() {
     setLoginBusy(true)
     setLoginError('')
     try {
+      await ensureCsrf()
       const res = await api.post('/api/v1/driver/login', { identifier: identifier.trim(), password })
       const { token: newToken, user } = res.data.data
       setDriverToken(newToken)

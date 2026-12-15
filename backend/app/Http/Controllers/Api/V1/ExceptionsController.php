@@ -12,12 +12,15 @@ use Illuminate\Http\Request;
 
 class ExceptionsController extends Controller
 {
-    /** Failed / partial delivery jobs needing follow-up. */
+    /**
+     * Failed / partial delivery jobs needing follow-up. A failed attempt is immediately superseded by a
+     * new one and becomes RESCHEDULED, so those attempts are listed too — otherwise failures would vanish.
+     */
     public function jobs(Request $request): JsonResponse
     {
         $q = DeliveryJob::query()
-            ->whereIn('status', [JobStatus::FAILED->value, JobStatus::PARTIAL->value])
-            ->with(['invoice.customer', 'invoice.address.zone', 'stop.trip.driver', 'result', 'returns.product'])
+            ->whereIn('status', [JobStatus::FAILED->value, JobStatus::PARTIAL->value, JobStatus::RESCHEDULED->value])
+            ->with(['invoice.customer', 'invoice.address.zone', 'stop.trip.driver', 'result.stop.trip.driver', 'returns.product'])
             ->latest('id');
 
         if ($type = $request->query('type')) {
@@ -37,8 +40,16 @@ class ExceptionsController extends Controller
         }
 
         $perPage = min(100, max(1, (int) $request->query('per_page', 25)));
+        $paginator = $q->paginate($perPage);
 
-        return DeliveryJobResource::collection($q->paginate($perPage))->response();
+        // A rescheduled attempt is detached from its stop; show the trip/proof of the stop where it failed.
+        $paginator->getCollection()->each(function (DeliveryJob $job): void {
+            if ($job->stop === null && $job->result?->stop !== null) {
+                $job->setRelation('stop', $job->result->stop);
+            }
+        });
+
+        return DeliveryJobResource::collection($paginator)->response();
     }
 
     /** Product returns with reasons (incl. temperature issues). */

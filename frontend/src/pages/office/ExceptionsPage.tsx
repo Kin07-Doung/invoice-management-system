@@ -47,7 +47,7 @@ export default function ExceptionsPage() {
           <div className="flex flex-wrap gap-2">
             <input className={inputCls} style={{ width: 220 }} placeholder="Search invoice no" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
             <select className={inputCls} style={{ width: 150 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
-              <option value="">FAILED + PARTIAL</option><option value="FAILED">FAILED</option><option value="PARTIAL">PARTIAL</option>
+              <option value="">All exceptions</option><option value="RESCHEDULED">Failed → rescheduled</option><option value="FAILED">FAILED</option><option value="PARTIAL">PARTIAL</option>
             </select>
             <select className={inputCls} style={{ width: 140 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}>
               <option value="">All types</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Normal</option>
@@ -74,7 +74,7 @@ export default function ExceptionsPage() {
                     <td className={tdCls}><Badge value={job.status} /></td>
                     <td className={tdCls}>{job.scheduled_date}</td>
                     <td className={tdCls}>{job.attempt_no}</td>
-                    <td className={tdCls}>{job.result?.result ?? '—'}{job.result?.failure_reason ? <div className="text-xs text-red-700">{job.result.failure_reason}</div> : null}{job.result?.return_reason ? <div className="text-xs text-slate-500">Return: {job.result.return_reason}</div> : null}</td>
+                    <td className={tdCls}>{job.result?.result ?? '—'}{(job.proof?.failure_reason ?? job.result?.failure_reason) ? <div className="text-xs text-red-700">{job.proof?.failure_reason ?? job.result?.failure_reason}</div> : null}{job.result?.return_reason ? <div className="text-xs text-slate-500">Return: {job.result.return_reason}</div> : null}</td>
                     <td className={tdCls}>{job.trip?.trip_no ?? '—'}<div className="text-xs text-slate-400">{job.trip?.driver?.name ?? ''}</div></td>
                   </tr>
                 ))}

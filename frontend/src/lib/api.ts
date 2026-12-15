@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { type InternalAxiosRequestConfig } from 'axios'
 
 const DRIVER_TOKEN_KEY = 'idms_driver_token'
 
@@ -37,6 +37,20 @@ export function getDriverToken(): string | null {
 export async function ensureCsrf(): Promise<void> {
   await api.get('/sanctum/csrf-cookie')
 }
+
+/**
+ * 419 = the XSRF cookie is missing or stale (new phone, expired session, a queued offline action
+ * sent hours later). Refresh the cookie once and retry the same request instead of failing.
+ */
+api.interceptors.response.use(undefined, async (error) => {
+  const config = error?.config as (InternalAxiosRequestConfig & { _csrfRetried?: boolean }) | undefined
+  if (axios.isAxiosError(error) && error.response?.status === 419 && config && !config._csrfRetried) {
+    config._csrfRetried = true
+    await ensureCsrf()
+    return api.request(config)
+  }
+  return Promise.reject(error)
+})
 
 export function apiErrorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
