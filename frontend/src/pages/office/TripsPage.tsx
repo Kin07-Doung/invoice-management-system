@@ -11,6 +11,12 @@ import {
 
 const TRIP_STATUSES = ['', 'PLANNED', 'APPROVED', 'LOADING', 'ON_ROAD', 'COMPLETED', 'CLOSED', 'CANCELLED']
 
+const pct = (value: number | null | undefined) => (value === null || value === undefined ? '—' : `${num(value, 1)}%`)
+
+/** Select options, always including the trip's own truck/driver (the list may be unavailable to this role). */
+const withCurrent = (items: any[] | undefined, current: any): any[] =>
+  !current || items?.some((item) => item.id === current.id) ? items ?? [] : [current, ...(items ?? [])]
+
 export default function TripsPage() {
   const { t } = useTranslation()
   const { can } = useAuth()
@@ -41,8 +47,8 @@ export default function TripsPage() {
     enabled: selectedId !== null,
   })
 
-  const trucksQuery = useQuery({ queryKey: ['trucks-lookup'], queryFn: () => fetchList<any>('/api/v1/trucks', { per_page: 100 }) })
-  const driversQuery = useQuery({ queryKey: ['drivers-lookup'], queryFn: () => fetchList<any>('/api/v1/drivers', { per_page: 100 }) })
+  const trucksQuery = useQuery({ queryKey: ['trucks-lookup'], queryFn: () => fetchList<any>('/api/v1/trucks', { per_page: 100 }), enabled: can('master.view') })
+  const driversQuery = useQuery({ queryKey: ['drivers-lookup'], queryFn: () => fetchList<any>('/api/v1/drivers', { per_page: 100 }), enabled: can('master.view') })
   const allTripsQuery = useQuery({ queryKey: ['trips-move-targets'], queryFn: () => fetchList<any>('/api/v1/trips', { per_page: 100 }) })
 
   const trip = detailQuery.data
@@ -149,7 +155,7 @@ export default function TripsPage() {
           subtitle={trip && (
             <>
               <p>{trip.trip_date} · {trip.stops?.length ?? 0} stop(s) · {num(trip.planned_cartons)} cartons · {num(trip.planned_kg, 2)} kg</p>
-              <p className="text-xs text-slate-400">Capacity cartons {num(trip.cartons_pct ? `${trip.cartons_pct}%` : trip.capacity_cartons)} · kg {num(trip.kg_pct ? `${trip.kg_pct}%` : trip.capacity_kg)}</p>
+              <p className="text-xs text-slate-400">Truck capacity used: cartons {pct(trip.cartons_pct)} · kg {pct(trip.kg_pct)}</p>
             </>
           )}
           actions={trip && (
@@ -171,14 +177,14 @@ export default function TripsPage() {
                   <label className={labelCls}>Truck</label>
                   <select className={inputCls} value={truckId} onChange={(e) => setTruckId(e.target.value)} disabled={!can('planning.manage')}>
                     <option value="">— none —</option>
-                    {(trucksQuery.data?.items ?? []).map((tr: any) => <option key={tr.id} value={tr.id}>{tr.plate_no} ({tr.truck_type})</option>)}
+                    {withCurrent(trucksQuery.data?.items, trip.truck).map((tr: any) => <option key={tr.id} value={tr.id}>{tr.plate_no} ({tr.truck_type})</option>)}
                   </select>
                 </div>
                 <div>
                   <label className={labelCls}>Driver</label>
                   <select className={inputCls} value={driverId} onChange={(e) => setDriverId(e.target.value)} disabled={!can('planning.manage')}>
                     <option value="">— none —</option>
-                    {(driversQuery.data?.items ?? []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    {withCurrent(driversQuery.data?.items, trip.driver).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                 </div>
                 <div className="md:col-span-2">

@@ -224,7 +224,7 @@ class TripController extends Controller
             $stop->stop_sequence = (int) $targetTrip->stops()->max('stop_sequence') + 1;
             $stop->save();
 
-            $this->resequence($sourceTrip);
+            $sourceTrip->resequenceStops();
             $sourceTrip->refreshTotals();
             $targetTrip->refreshTotals();
 
@@ -413,19 +413,7 @@ class TripController extends Controller
     {
         if ($stop->jobs()->doesntExist()) {
             $stop->delete();
-            $this->resequence($trip);
-        }
-    }
-
-    private function resequence(Trip $trip): void
-    {
-        $seq = 1;
-        foreach (TripStop::where('trip_id', $trip->id)->orderBy('stop_sequence')->get() as $s) {
-            if ((int) $s->stop_sequence !== $seq) {
-                $s->stop_sequence = $seq;
-                $s->save();
-            }
-            $seq++;
+            $trip->resequenceStops();
         }
     }
 

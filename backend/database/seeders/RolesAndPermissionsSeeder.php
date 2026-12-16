@@ -24,6 +24,7 @@ class RolesAndPermissionsSeeder extends Seeder
         ],
         Role::WAREHOUSE->value => [
             Permission::DASHBOARD_VIEW, Permission::WAREHOUSE_MANAGE, Permission::TRIPS_VIEW, Permission::MASTER_VIEW,
+            Permission::ALERTS_VIEW,
         ],
         Role::DRIVER->value => [
             Permission::DRIVER_APP, Permission::DELIVERIES_RECORD, Permission::TRIPS_VIEW, Permission::ALERTS_VIEW,

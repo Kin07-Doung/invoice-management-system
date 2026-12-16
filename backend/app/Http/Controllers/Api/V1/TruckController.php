@@ -16,7 +16,7 @@ class TruckController extends Controller
         $q = Truck::query()->with('defaultDriver')->orderBy('plate_no');
 
         if ($search = $request->query('search')) {
-            $q->where('plate_no', 'like', "%{$search}%");
+            $q->whereLike('plate_no', "%{$search}%");
         }
         if ($type = $request->query('truck_type')) {
             $q->where('truck_type', $type);

@@ -14,6 +14,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 /**
@@ -228,6 +230,7 @@ class EndToEndFlowTest extends TestCase
             ->assertJsonPath('data.0.id', $job->id)
             ->assertJsonPath('data.0.status', 'RESCHEDULED')
             ->assertJsonPath('data.0.trip.id', $tripId)
+            ->assertJsonPath('data.0.trip.driver.name', $trip->driver->name)
             ->assertJsonPath('data.0.proof.failure_reason', 'Shop closed');
         $this->getJson('/api/v1/exceptions/returns')->assertOk();
 
@@ -310,6 +313,101 @@ class EndToEndFlowTest extends TestCase
 
         $this->postJson("/api/v1/driver/stops/{$stop->id}/complete", ['results' => $allDelivered])
             ->assertOk()->assertJsonPath('data.status', 'DONE');
+    }
+
+    public function test_invoice_cannot_be_cancelled_once_its_goods_are_picked(): void
+    {
+        $invoice = $this->importSample()->first();
+        $tripId = $this->planTrips($invoice)[0];
+        $this->postJson("/api/v1/trips/{$tripId}/approve")->assertOk();
+        $this->actingAs($this->user('warehouse@ckb.local'), 'sanctum')->postJson("/api/v1/trips/{$tripId}/picked")->assertOk();
+
+        $this->actingAs($this->user('admin@ckb.local'), 'sanctum')
+            ->postJson("/api/v1/invoices/{$invoice->id}/cancel")
+            ->assertUnprocessable()->assertJsonPath('code', 'INVOICE_GOODS_IN_PROGRESS');
+
+        $this->assertSame('SCHEDULED', $invoice->fresh()->status->value);
+        $this->assertSame(0, $invoice->jobs()->where('status', 'CANCELLED')->count());
+    }
+
+    public function test_cancelling_an_invoice_removes_its_stop_from_the_planned_trip(): void
+    {
+        $invoice = $this->importSample()->first();
+        $tripIds = $this->planTrips($invoice);
+
+        $this->actingAs($this->user('admin@ckb.local'), 'sanctum')
+            ->postJson("/api/v1/invoices/{$invoice->id}/cancel")
+            ->assertOk()->assertJsonPath('data.status', 'CANCELLED');
+
+        foreach ($tripIds as $tripId) {
+            $this->assertCount(0, $this->getJson("/api/v1/trips/{$tripId}")->assertOk()->json('data.stops'));
+        }
+    }
+
+    public function test_cash_difference_alerts_management(): void
+    {
+        $tripId = $this->planTrips($this->importSample()->first())[0];
+        Trip::findOrFail($tripId)->update(['status' => 'COMPLETED']);
+
+        $this->actingAs($this->user('accounting@ckb.local'), 'sanctum')
+            ->postJson("/api/v1/handovers/{$tripId}/confirm", ['received_amount' => 5])
+            ->assertOk()->assertJsonPath('data.handover.difference', 5);
+
+        $this->actingAs($this->user('management@ckb.local'), 'sanctum')
+            ->getJson('/api/v1/alerts?type=CASH_DIFFERENCE')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_products_are_imported_from_excel_and_bad_rows_are_reported(): void
+    {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'idms-products-'.uniqid().'.xlsx';
+        $workbook = new Spreadsheet;
+        $workbook->getActiveSheet()->fromArray([
+            ['Item Code', 'Name', 'Delivery Type'],
+            ['IMP-1', 'Imported product', 'F'],
+            ['IMP-2', 'Wrong type', 'X'],
+        ]);
+        (new Xlsx($workbook))->save($path);
+
+        $this->actingAs($this->user('admin@ckb.local'), 'sanctum')
+            ->post('/api/v1/products/import', ['file' => new UploadedFile($path, 'products.xlsx', null, null, true)], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.created', 1)
+            ->assertJsonPath('data.errors', ['Row 3: delivery_type must be F, C or N.']);
+
+        $this->assertDatabaseHas('products', ['item_code' => 'IMP-1', 'delivery_type' => 'F']);
+        $this->assertDatabaseMissing('products', ['item_code' => 'IMP-2']);
+    }
+
+    public function test_search_ignores_upper_and_lower_case(): void
+    {
+        $this->importSample();
+        $this->actingAs($this->user('admin@ckb.local'), 'sanctum');
+
+        foreach (['invoices?search=SEOUL garden', 'products?search=KIMCHI', 'customers?search=seoul', 'drivers?search=sok dara', 'users?search=ckb admin'] as $url) {
+            $this->assertNotEmpty($this->getJson("/api/v1/{$url}")->assertOk()->json('data'), $url);
+        }
+    }
+
+    public function test_warehouse_can_read_its_alerts(): void
+    {
+        $this->actingAs($this->user('warehouse@ckb.local'), 'sanctum')->getJson('/api/v1/alerts')->assertOk();
+    }
+
+    public function test_roles_with_the_invoice_list_can_load_its_zone_filter(): void
+    {
+        foreach (['accounting@ckb.local', 'management@ckb.local'] as $email) {
+            $this->actingAs($this->user($email), 'sanctum');
+            $this->getJson('/api/v1/zones')->assertOk()->assertJsonCount(5, 'data');
+            $this->getJson('/api/v1/products')->assertForbidden();
+        }
+    }
+
+    /** Plan the invoice's delivery day as the dispatcher; returns the trip ids. */
+    private function planTrips(Invoice $invoice): array
+    {
+        return $this->actingAs($this->user('dispatcher@ckb.local'), 'sanctum')
+            ->postJson('/api/v1/trips/plan', ['date' => $invoice->fresh()->delivery_date->toDateString()])
+            ->assertCreated()->json('data.*.id');
     }
 
     public function test_batch_cannot_be_confirmed_before_validation(): void

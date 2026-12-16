@@ -95,6 +95,7 @@ class HandoverController extends Controller
                     'note' => $request->validated()['note'] ?? null,
                 ],
             );
+            $handover->refresh(); // load the generated "difference" column
 
             if ((float) $handover->difference !== 0.0) {
                 $this->alerts->raise(

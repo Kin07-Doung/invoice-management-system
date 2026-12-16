@@ -6,6 +6,7 @@ use App\Enums\DeliveryType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreProductRequest;
 use App\Http\Resources\ProductResource;
+use App\Imports\ProductRowsImport;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class ProductController extends Controller
         $q = Product::query()->orderBy('item_code');
 
         if ($search = $request->query('search')) {
-            $q->where(fn ($w) => $w->where('item_code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"));
+            $q->where(fn ($w) => $w->whereLike('item_code', "%{$search}%")->orWhereLike('name', "%{$search}%"));
         }
         if ($type = $request->query('delivery_type')) {
             $q->where('delivery_type', $type);
@@ -82,7 +83,7 @@ class ProductController extends Controller
             'active' => ['active'],
         ];
 
-        $sheet = Excel::toArray(null, $request->file('file'))[0] ?? [];
+        $sheet = Excel::toArray(new ProductRowsImport, $request->file('file'))[0] ?? [];
         if ($sheet === []) {
             return response()->json(['data' => ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => ['File is empty.']]]);
         }

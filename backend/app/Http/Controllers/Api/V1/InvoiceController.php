@@ -7,6 +7,7 @@ use App\Enums\JobStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\InvoiceResource;
+use App\Models\DeliveryJob;
 use App\Models\Invoice;
 use App\Models\Trip;
 use Illuminate\Http\JsonResponse;
@@ -28,9 +29,9 @@ class InvoiceController extends Controller
 
         if ($search = $request->query('search')) {
             $q->where(function ($w) use ($search) {
-                $w->where('invoice_no', 'like', "%{$search}%")
-                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")
-                        ->orWhere('customer_code', 'like', "%{$search}%"));
+                $w->whereLike('invoice_no', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->whereLike('name', "%{$search}%")
+                        ->orWhereLike('customer_code', "%{$search}%"));
             });
         }
         if ($status = $request->query('status')) {
@@ -92,6 +93,18 @@ class InvoiceController extends Controller
         $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
         DB::transaction(function () use ($request, $invoice) {
+            $goodsHandled = $invoice->jobs()
+                ->lockForUpdate()
+                ->get()
+                ->contains(fn (DeliveryJob $job) => in_array($job->status, [
+                    JobStatus::PICKED, JobStatus::LOADED, JobStatus::OUT_FOR_DELIVERY, JobStatus::DELIVERED, JobStatus::PARTIAL,
+                ], true));
+            if ($goodsHandled) {
+                throw new BusinessRuleException(
+                    "Invoice {$invoice->invoice_no} cannot be cancelled: its goods are already picked, loaded or delivered.",
+                    'INVOICE_GOODS_IN_PROGRESS');
+            }
+
             $affectedTripIds = [];
             foreach ($invoice->jobs()->with('stop')->get() as $job) {
                 if ($job->stop?->trip_id) {
@@ -108,7 +121,9 @@ class InvoiceController extends Controller
             $invoice->save();
 
             foreach (array_unique($affectedTripIds) as $tripId) {
-                Trip::find($tripId)?->refreshTotals();
+                $trip = Trip::find($tripId);
+                $trip?->removeEmptyStops();
+                $trip?->refreshTotals();
             }
         });
 

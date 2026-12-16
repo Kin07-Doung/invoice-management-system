@@ -45,7 +45,6 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:master.view')->group(function () {
             Route::get('/products', [ProductController::class, 'index']);
             Route::get('/products/{product}', [ProductController::class, 'show']);
-            Route::get('/zones', [ZoneController::class, 'index']);
             Route::get('/zones/{zone}', [ZoneController::class, 'show']);
             Route::get('/trucks', [TruckController::class, 'index']);
             Route::get('/trucks/{truck}', [TruckController::class, 'show']);
@@ -77,6 +76,10 @@ Route::prefix('v1')->group(function () {
             Route::patch('/holidays/{holiday}', [HolidayController::class, 'update']);
             Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy']);
         });
+
+        // Zone names feed the filters on the invoice list and delivery board.
+        Route::get('/zones', [ZoneController::class, 'index'])
+            ->middleware('permission:master.view|invoices.view|trips.view|planning.manage');
 
         // Customers + addresses ---------------------------------------------------
         Route::middleware('permission:customers.manage|master.view|invoices.view')->group(function () {

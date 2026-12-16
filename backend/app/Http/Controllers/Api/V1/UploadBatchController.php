@@ -30,7 +30,7 @@ class UploadBatchController extends Controller
             $q->where('status', $status);
         }
         if ($search = $request->query('search')) {
-            $q->where('file_name', 'like', "%{$search}%");
+            $q->whereLike('file_name', "%{$search}%");
         }
 
         $perPage = min(100, max(1, (int) $request->query('per_page', 25)));
@@ -72,7 +72,7 @@ class UploadBatchController extends Controller
             $q->where('status', $status);
         }
         if ($search = $request->query('search')) {
-            $q->where('invoice_no', 'like', "%{$search}%");
+            $q->whereLike('invoice_no', "%{$search}%");
         }
 
         $perPage = min(200, max(1, (int) $request->query('per_page', 100)));

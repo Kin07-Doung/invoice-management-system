@@ -18,9 +18,9 @@ class UserController extends Controller
         $q = User::query()->with('roles')->orderBy('name');
 
         if ($search = $request->query('search')) {
-            $q->where(fn ($w) => $w->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('phone', 'like', "%{$search}%"));
+            $q->where(fn ($w) => $w->whereLike('name', "%{$search}%")
+                ->orWhereLike('email', "%{$search}%")
+                ->orWhereLike('phone', "%{$search}%"));
         }
         if ($role = $request->query('role')) {
             $q->role($role);

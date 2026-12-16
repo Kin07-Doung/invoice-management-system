@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, apiUrl, fetchList, fetchOne } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import {
-  Badge, btnDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, Loading, Modal, money, num,
+  Badge, btnDanger, btnDangerSolid, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, money, num,
   PageHeader, Pagination, tdCls, thCls,
 } from '../../components/ui'
 
@@ -23,6 +23,8 @@ export default function InvoicesPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [askingCancel, setAskingCancel] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
 
   const zonesQuery = useQuery({ queryKey: ['zones-for-invoices'], queryFn: () => fetchList<any>('/api/v1/zones', { per_page: 100 }) })
 
@@ -42,11 +44,10 @@ export default function InvoicesPage() {
   })
 
   const cancelMutation = useMutation({
-    mutationFn: async (id: number) => {
-      const reason = window.prompt('Cancellation reason (optional):') ?? undefined
-      return (await api.post(`/api/v1/invoices/${id}/cancel`, { reason })).data.data
-    },
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) =>
+      (await api.post(`/api/v1/invoices/${id}/cancel`, { reason: reason || undefined })).data.data,
     onSuccess: () => {
+      setAskingCancel(false)
       void queryClient.invalidateQueries({ queryKey: ['invoices'] })
       void queryClient.invalidateQueries({ queryKey: ['invoice', selectedId] })
     },
@@ -54,6 +55,8 @@ export default function InvoicesPage() {
 
   const openInvoice = (id: number) => {
     cancelMutation.reset()
+    setAskingCancel(false)
+    setCancelReason('')
     setSelectedId(id)
   }
 
@@ -120,12 +123,26 @@ export default function InvoicesPage() {
           actions={invoice && (
             <>
               <Badge value={invoice.status} />
-              {cancellable && <button className={btnDanger} disabled={cancelMutation.isPending} onClick={() => { if (window.confirm('Cancel this invoice and its open jobs?')) cancelMutation.mutate(invoice.id) }}>Cancel invoice</button>}
+              {cancellable && !askingCancel && <button className={btnDanger} onClick={() => setAskingCancel(true)}>Cancel invoice</button>}
             </>
           )}
           onClose={() => setSelectedId(null)}
         >
           <ErrorBox error={cancelMutation.error} />
+          {invoice && cancellable && askingCancel && (
+            <form
+              className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4"
+              onSubmit={(e) => { e.preventDefault(); cancelMutation.mutate({ id: invoice.id, reason: cancelReason.trim() }) }}
+            >
+              <p className="text-sm font-medium text-red-800">Cancel this invoice and its open delivery jobs?</p>
+              <label className={`${labelCls} mt-3`} htmlFor="cancel-reason">Reason (optional)</label>
+              <input id="cancel-reason" className={inputCls} maxLength={500} autoFocus value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="submit" className={btnDangerSolid} disabled={cancelMutation.isPending}>{cancelMutation.isPending ? 'Cancelling…' : 'Yes, cancel invoice'}</button>
+                <button type="button" className={btnSecondary} disabled={cancelMutation.isPending} onClick={() => setAskingCancel(false)}>Keep invoice</button>
+              </div>
+            </form>
+          )}
           {detailQuery.isLoading ? <Loading /> : invoice ? (
             <>
               <h3 className="font-semibold">Lines</h3>

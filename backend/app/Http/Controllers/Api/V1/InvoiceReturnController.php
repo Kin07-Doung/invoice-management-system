@@ -24,8 +24,8 @@ class InvoiceReturnController extends Controller
             ->latest('id');
 
         if ($search = $request->query('search')) {
-            $q->where(fn ($w) => $w->where('invoice_no', 'like', "%{$search}%")
-                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")));
+            $q->where(fn ($w) => $w->whereLike('invoice_no', "%{$search}%")
+                ->orWhereHas('customer', fn ($c) => $c->whereLike('name', "%{$search}%")));
         }
         if ($from = $request->query('date_from')) {
             $q->whereDate('delivery_date', '>=', $from);

@@ -16,7 +16,7 @@ class ZoneController extends Controller
         $q = Zone::query()->orderBy('route_order')->orderBy('name');
 
         if ($search = $request->query('search')) {
-            $q->where('name', 'like', "%{$search}%");
+            $q->whereLike('name', "%{$search}%");
         }
         if ($request->query('active') !== null) {
             $q->where('active', filter_var($request->query('active'), FILTER_VALIDATE_BOOLEAN));

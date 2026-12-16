@@ -47,7 +47,8 @@ function AuthImage({ path, alt, className }: { path: string; alt: string; classN
 }
 
 function linesFor(job: any): Array<{ product_id: number; name: string; qty: number }> {
-  return (job?.invoice?.lines ?? []).map((l: any) => ({
+  // An invoice is split into one job per type (F/C/N); each truck only carries its own type's lines.
+  return (job?.invoice?.lines ?? []).filter((l: any) => l.delivery_type === job.delivery_type).map((l: any) => ({
     product_id: Number(l.product_id ?? l.product?.id ?? 0),
     name: l.product?.name ?? l.product?.item_code ?? 'Product',
     qty: Number(l.qty ?? 0),

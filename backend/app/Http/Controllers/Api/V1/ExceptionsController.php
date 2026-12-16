@@ -36,7 +36,7 @@ class ExceptionsController extends Controller
             $q->whereDate('scheduled_date', '<=', $to);
         }
         if ($search = $request->query('search')) {
-            $q->whereHas('invoice', fn ($i) => $i->where('invoice_no', 'like', "%{$search}%"));
+            $q->whereHas('invoice', fn ($i) => $i->whereLike('invoice_no', "%{$search}%"));
         }
 
         $perPage = min(100, max(1, (int) $request->query('per_page', 25)));

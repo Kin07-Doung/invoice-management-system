@@ -20,9 +20,9 @@ class CustomerController extends Controller
         $q = Customer::query()->with(['defaultAddress.zone'])->orderBy('customer_code');
 
         if ($search = $request->query('search')) {
-            $q->where(fn ($w) => $w->where('customer_code', 'like', "%{$search}%")
-                ->orWhere('name', 'like', "%{$search}%")
-                ->orWhere('phone', 'like', "%{$search}%"));
+            $q->where(fn ($w) => $w->whereLike('customer_code', "%{$search}%")
+                ->orWhereLike('name', "%{$search}%")
+                ->orWhereLike('phone', "%{$search}%"));
         }
         if ($terms = $request->query('payment_terms')) {
             $q->where('payment_terms', $terms);

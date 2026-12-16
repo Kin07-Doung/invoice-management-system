@@ -67,6 +67,20 @@ class Trip extends Model
         return $this->hasOne(DriverCashHandover::class);
     }
 
+    /** Drop stops that no longer have any job and close the gaps in the stop numbers. */
+    public function removeEmptyStops(): void
+    {
+        $this->stops()->whereDoesntHave('jobs')->get()->each->delete();
+        $this->resequenceStops();
+    }
+
+    public function resequenceStops(): void
+    {
+        foreach ($this->stops()->get()->values() as $index => $stop) {
+            $stop->update(['stop_sequence' => $index + 1]);
+        }
+    }
+
     /** Recalculate planned cartons/kg from attached jobs. */
     public function refreshTotals(): void
     {

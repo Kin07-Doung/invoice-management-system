@@ -86,8 +86,8 @@ class DeliveryBoardController extends Controller
             $q->whereHas('stop', fn ($s) => $s->where('trip_id', $tripId));
         }
         if ($search = $request->query('search')) {
-            $q->whereHas('invoice', fn ($i) => $i->where('invoice_no', 'like', "%{$search}%")
-                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")));
+            $q->whereHas('invoice', fn ($i) => $i->whereLike('invoice_no', "%{$search}%")
+                ->orWhereHas('customer', fn ($c) => $c->whereLike('name', "%{$search}%")));
         }
 
         $perPage = min(100, max(1, (int) $request->query('per_page', 25)));

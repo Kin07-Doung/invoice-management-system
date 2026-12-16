@@ -24,6 +24,10 @@ class DeliveryJobResource extends JsonResource
                 'id' => $this->stop->trip->id,
                 'trip_no' => $this->stop->trip->trip_no,
                 'status' => $this->stop->trip->status?->value,
+                'driver' => $this->stop->trip->relationLoaded('driver') && $this->stop->trip->driver ? [
+                    'id' => $this->stop->trip->driver->id,
+                    'name' => $this->stop->trip->driver->name,
+                ] : null,
             ] : null),
             'proof' => $this->whenLoaded('stop', fn () => $this->stop && $this->stop->completed_at ? [
                 'stop_id' => $this->stop->id,

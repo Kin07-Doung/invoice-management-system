@@ -19,8 +19,8 @@ class DriverController extends Controller
         $q = Driver::query()->with('user')->orderBy('name');
 
         if ($search = $request->query('search')) {
-            $q->where(fn ($w) => $w->where('name', 'like', "%{$search}%")
-                ->orWhere('phone', 'like', "%{$search}%"));
+            $q->where(fn ($w) => $w->whereLike('name', "%{$search}%")
+                ->orWhereLike('phone', "%{$search}%"));
         }
         if ($request->query('active') !== null) {
             $q->where('active', filter_var($request->query('active'), FILTER_VALIDATE_BOOLEAN));
