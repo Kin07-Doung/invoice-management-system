@@ -60,13 +60,15 @@ php artisan serve                  # http://127.0.0.1:8000
 Key `.env` values: `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT=5432`,
 `DB_DATABASE=invoice_management_system`, `DB_USERNAME`, `DB_PASSWORD`,
 `APP_URL=http://127.0.0.1:8000`, `FRONTEND_URL=http://localhost:5173`,
-`SANCTUM_STATEFUL_DOMAINS=localhost:5173,127.0.0.1:5173`,
-`QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `SESSION_DRIVER=database`.
+`SESSION_DOMAIN=null`, `SANCTUM_STATEFUL_DOMAINS=localhost:5173,127.0.0.1:5173,*:5173`
+(local dev only: lets office login work from the PC's network address too),
+`QUEUE_CONNECTION=deferred` (uploads are processed by the web server, no worker needed; use `database` plus a
+queue worker in production), `CACHE_STORE=database`, `SESSION_DRIVER=database`.
 
 Run background jobs and the scheduler in separate terminals:
 
 ```powershell
-php artisan queue:work database --tries=3     # parse uploads, process invoices, plan trips, Telegram
+php artisan queue:work database --tries=3     # only if QUEUE_CONNECTION=database: parse uploads, process invoices, plan trips, Telegram
 php artisan schedule:work                     # hourly trip planning + unreturned-invoice alerts
 ```
 

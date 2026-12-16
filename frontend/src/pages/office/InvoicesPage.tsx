@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, apiUrl, fetchList, fetchOne } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import {
-  Badge, btnDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, Loading, money, num,
+  Badge, btnDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, Loading, Modal, money, num,
   PageHeader, Pagination, tdCls, thCls,
 } from '../../components/ui'
 
@@ -52,13 +52,18 @@ export default function InvoicesPage() {
     },
   })
 
+  const openInvoice = (id: number) => {
+    cancelMutation.reset()
+    setSelectedId(id)
+  }
+
   const invoice = detailQuery.data
   const cancellable = invoice && can('invoices.cancel') && !['DELIVERED', 'PARTIAL', 'PAID', 'CLOSED', 'INVOICE_RETURNED', 'CANCELLED'].includes(invoice.status)
 
   return (
     <div>
       <PageHeader title={t('nav.invoices')} subtitle="Search invoices, inspect lines and delivery jobs, and cancel when still pre-delivery." />
-      <ErrorBox error={listQuery.error ?? cancelMutation.error} />
+      <ErrorBox error={listQuery.error} />
 
       <Card className="mb-6 p-3">
         <div className="flex flex-wrap gap-2">
@@ -89,7 +94,7 @@ export default function InvoicesPage() {
               <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Date</th><th className={thCls}>Customer</th><th className={thCls}>Zone</th><th className={thCls}>Amount</th><th className={thCls}>Terms</th><th className={thCls}>Status</th><th className={thCls}>Jobs</th></tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((inv: any) => (
-                  <tr key={inv.id} onClick={() => setSelectedId(inv.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === inv.id ? 'bg-brand-50' : ''}`}>
+                  <tr key={inv.id} onClick={() => openInvoice(inv.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === inv.id ? 'bg-brand-50' : ''}`}>
                     <td className={`${tdCls} whitespace-nowrap`}><span className="font-medium text-slate-900">{inv.invoice_no}</span><div className="text-xs text-slate-400">Deliver {inv.delivery_date ?? '—'}</div></td>
                     <td className={`${tdCls} whitespace-nowrap`}>{inv.invoice_date}</td>
                     <td className={tdCls}>{inv.customer?.name ?? '—'}<div className="text-xs text-slate-400">{inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''}</div></td>
@@ -109,21 +114,21 @@ export default function InvoicesPage() {
       </Card>
 
       {selectedId !== null && (
-        <Card className="p-4">
+        <Modal
+          title={invoice ? <>{invoice.invoice_no} <span className="text-sm font-normal text-slate-500">{money(invoice.amount)} · {invoice.payment_terms}</span></> : 'Invoice'}
+          subtitle={invoice && <>{invoice.customer?.name} · {invoice.address?.address_text ?? ''} · Zone {invoice.address?.zone?.name ?? '—'}</>}
+          actions={invoice && (
+            <>
+              <Badge value={invoice.status} />
+              {cancellable && <button className={btnDanger} disabled={cancelMutation.isPending} onClick={() => { if (window.confirm('Cancel this invoice and its open jobs?')) cancelMutation.mutate(invoice.id) }}>Cancel invoice</button>}
+            </>
+          )}
+          onClose={() => setSelectedId(null)}
+        >
+          <ErrorBox error={cancelMutation.error} />
           {detailQuery.isLoading ? <Loading /> : invoice ? (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold">{invoice.invoice_no} <span className="text-sm font-normal text-slate-500">{money(invoice.amount)} · {invoice.payment_terms}</span></h2>
-                  <p className="text-sm text-slate-500">{invoice.customer?.name} · {invoice.address?.address_text ?? ''} · Zone {invoice.address?.zone?.name ?? '—'}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge value={invoice.status} />
-                  {cancellable && <button className={btnDanger} disabled={cancelMutation.isPending} onClick={() => { if (window.confirm('Cancel this invoice and its open jobs?')) cancelMutation.mutate(invoice.id) }}>Cancel invoice</button>}
-                </div>
-              </div>
-
-              <h3 className="mt-5 font-semibold">Lines</h3>
+              <h3 className="font-semibold">Lines</h3>
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full">
                   <thead><tr><th className={thCls}>#</th><th className={thCls}>Product</th><th className={thCls}>Type</th><th className={thCls}>Qty</th><th className={thCls}>Cartons</th><th className={thCls}>Kg</th><th className={thCls}>Amount</th></tr></thead>
@@ -173,7 +178,7 @@ export default function InvoicesPage() {
               )}
             </>
           ) : <Empty text="Invoice not found." />}
-        </Card>
+        </Modal>
       )}
     </div>
   )

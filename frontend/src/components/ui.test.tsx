@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { Badge, money, Pagination } from './ui'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { Badge, Modal, money, Pagination } from './ui'
 
 describe('ui helpers', () => {
   it('formats money in USD', () => {
@@ -20,5 +20,40 @@ describe('ui helpers', () => {
     fireEvent.click(screen.getByText('Next'))
     expect(onPage).toHaveBeenCalledWith(1)
     expect(onPage).toHaveBeenCalledWith(3)
+  })
+})
+
+describe('Modal', () => {
+  // jsdom does not implement showModal/close.
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    HTMLDialogElement.prototype.close = function () { this.open = false }
+  })
+  afterEach(cleanup)
+
+  it('opens on mount, locks page scroll, and restores it on unmount', () => {
+    const { unmount } = render(<Modal title="INV-1" onClose={() => {}}>Body</Modal>)
+    expect(screen.getByRole('dialog', { name: 'INV-1' })).toBeTruthy()
+    expect(document.body.style.overflow).toBe('hidden')
+    unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('closes from the close button, Escape and the backdrop, but not from its content', () => {
+    const onClose = vi.fn()
+    render(<Modal title="INV-1" onClose={onClose}>Body</Modal>)
+    fireEvent.mouseDown(screen.getByText('Body'))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByLabelText('Close'))
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    fireEvent.mouseDown(screen.getByRole('dialog'))
+    expect(onClose).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps forms open on a backdrop click', () => {
+    const onClose = vi.fn()
+    render(<Modal title="Edit" closeOnBackdrop={false} onClose={onClose}>Form</Modal>)
+    fireEvent.mouseDown(screen.getByRole('dialog'))
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

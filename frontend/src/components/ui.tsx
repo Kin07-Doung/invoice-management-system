@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { apiErrorMessage } from '../lib/api'
 import type { PageMeta } from '../lib/types'
 import { Icon, type IconName } from './Icon'
@@ -95,6 +95,54 @@ export function CardHeader({ title, subtitle, actions }: { title: ReactNode; sub
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
+  )
+}
+
+/**
+ * Pop-up window over the current page. Mount it to open, unmount it (from onClose) to close.
+ * Set closeOnBackdrop={false} when it holds a form, so a stray click does not lose typed data.
+ */
+export function Modal({ title, subtitle, actions, onClose, closeOnBackdrop = true, children }: {
+  title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; onClose: () => void; closeOnBackdrop?: boolean; children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    const previousOverflow = document.body.style.overflow
+    dialog?.showModal()
+    document.body.style.overflow = 'hidden'
+    return () => {
+      dialog?.close()
+      document.body.style.overflow = previousOverflow
+    }
+  }, [])
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); onClose() } }}
+      onMouseDown={(e) => { if (closeOnBackdrop && e.target === e.currentTarget) onClose() }}
+      className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-5xl overflow-hidden rounded-xl bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/50 sm:mt-10"
+    >
+      <div className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-h-[calc(100dvh-5rem)]">
+        <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
+              {subtitle && <div className="text-sm text-slate-500">{subtitle}</div>}
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          </div>
+          <button type="button" className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800" onClick={onClose} aria-label="Close">
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="min-h-0 overflow-y-auto p-5">{children}</div>
+      </div>
+    </dialog>
   )
 }
 

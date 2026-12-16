@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Confirm import (brief §7.2 step 5): OK rows become invoices + lines in one transaction,
  * then each invoice is queued for automatic processing (classify → schedule).
+ * An invoice with any non-OK row is skipped completely, so it is never created with items missing.
  * Header-layout rows may carry extra items in a `lines` JSON cell.
  */
 class ConfirmImportService
@@ -55,6 +56,11 @@ class ConfirmImportService
 
             $rows = $batch->rows()
                 ->where('status', UploadRowStatus::OK->value)
+                ->whereNotIn('invoice_no', UploadRow::query()
+                    ->select('invoice_no')
+                    ->where('batch_id', $batch->id)
+                    ->where('status', '!=', UploadRowStatus::OK->value)
+                    ->whereNotNull('invoice_no'))
                 ->orderBy('row_number')
                 ->get();
 

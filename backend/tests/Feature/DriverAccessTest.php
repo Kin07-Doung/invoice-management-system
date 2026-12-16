@@ -120,4 +120,21 @@ class DriverAccessTest extends TestCase
         $this->assertNull(PersonalAccessToken::findToken($token));
         $this->assertNotNull($user); // user still exists; only the token is gone
     }
+
+    public function test_office_session_is_ended_via_logout(): void
+    {
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        User::factory()->create(['email' => 'office@ckb.local']);
+        $this->withHeader('Referer', 'http://localhost:5173/');
+
+        $this->postJson('/api/v1/login', [
+            'identifier' => 'office@ckb.local',
+            'password' => 'password',
+        ])->assertOk();
+        $this->assertAuthenticated('web');
+
+        $this->postJson('/api/v1/logout')->assertOk();
+
+        $this->assertGuest('web');
+    }
 }

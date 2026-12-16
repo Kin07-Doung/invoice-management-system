@@ -5,7 +5,7 @@ import { api, fetchList, fetchOne } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  Loading, PageHeader, Pagination, tdCls, thCls,
+  Loading, Modal, PageHeader, Pagination, tdCls, thCls,
 } from '../../components/ui'
 
 const BATCH_STATUSES = ['', 'PARSING', 'VALIDATED', 'CONFIRMED', 'CANCELLED', 'FAILED']
@@ -111,8 +111,8 @@ export default function UploadsPage() {
       return res.data.data
     },
     onSuccess: (batch) => {
+      openBatch(batch.id)
       setMessage(`Uploaded "${batch.file_name}" — parsing started.`)
-      setSelectedId(batch.id)
       void queryClient.invalidateQueries({ queryKey: ['upload-batches'] })
     },
   })
@@ -147,6 +147,17 @@ export default function UploadsPage() {
     },
   })
 
+  const openBatch = (id: number) => {
+    setMessage('')
+    uploadMutation.reset()
+    confirmMutation.reset()
+    cancelMutation.reset()
+    deleteMutation.reset()
+    setRowStatus('')
+    setRowPage(1)
+    setSelectedId(id)
+  }
+
   const deleteBatch = (b: { id: number, file_name: string }) => {
     if (window.confirm(`Delete "${b.file_name}"?\n\nThe upload, its rows and the stored Excel file will be removed permanently. This cannot be undone.`)) {
       deleteMutation.mutate(b.id)
@@ -161,12 +172,19 @@ export default function UploadsPage() {
   }
 
   const batch = batchQuery.data
+  const actionError = uploadMutation.error ?? confirmMutation.error ?? cancelMutation.error ?? deleteMutation.error
+  // While the review pop-up is open it covers the page, so feedback is shown inside it instead.
+  const notices = (
+    <>
+      <ErrorBox error={actionError} />
+      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
+    </>
+  )
 
   return (
     <div>
       <PageHeader title={t('nav.uploads')} subtitle="Upload the LINE-layout invoice Excel file, review validation, then confirm the import." />
-      <ErrorBox error={uploadMutation.error ?? confirmMutation.error ?? cancelMutation.error ?? deleteMutation.error} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
+      {selectedId === null && notices}
 
       <Card className="mb-6 p-4">
         <form onSubmit={onUpload} className="flex flex-wrap items-end gap-3">
@@ -211,7 +229,7 @@ export default function UploadsPage() {
                     <td className={tdCls}>{b.uploader?.name ?? b.uploaded_by ?? '—'}</td>
                     <td className={tdCls}>
                       <div className="flex gap-2">
-                        <button className={btnSecondary} onClick={() => { setSelectedId(b.id); setRowPage(1) }}>Review</button>
+                        <button className={btnSecondary} onClick={() => openBatch(b.id)}>Review</button>
                         {b.status !== 'CONFIRMED' && (
                           <button className={btnDanger} disabled={deleteMutation.isPending} onClick={() => deleteBatch(b)}>Delete</button>
                         )}
@@ -228,17 +246,16 @@ export default function UploadsPage() {
       </Card>
 
       {selectedId !== null && (
-        <Card className="p-4">
+        <Modal
+          title={batch?.file_name ?? 'Upload'}
+          subtitle={batch && <>Mapping: {batch.mapping?.name ?? 'default'} · {batch.total_rows} row(s)</>}
+          actions={batch && <Badge value={batch.status} />}
+          onClose={() => setSelectedId(null)}
+        >
+          {notices}
           {batchQuery.isLoading ? <Loading /> : batch ? (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold">{batch.file_name}</h2>
-                  <p className="text-sm text-slate-500">Mapping: {batch.mapping?.name ?? 'default'} · {batch.total_rows} row(s)</p>
-                </div>
-                <Badge value={batch.status} />
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded bg-slate-100">
+              <div className="h-2 overflow-hidden rounded bg-slate-100">
                 <div className="h-full bg-leaf-500 transition-all" style={{ width: `${batch.progress_pct ?? 0}%` }} />
               </div>
               <p className="mt-1 text-xs text-slate-500">{batch.progress_pct ?? 0}% · OK {batch.ok_rows} · Errors {batch.error_rows} · Duplicates {batch.duplicate_rows} · Holds {batch.hold_rows}</p>
@@ -295,8 +312,8 @@ export default function UploadsPage() {
               )}
               <Pagination meta={rowsQuery.data?.meta} onPage={setRowPage} />
             </>
-          ) : <Empty text="Select a batch to review." />}
-        </Card>
+          ) : <Empty text="Upload not found." />}
+        </Modal>
       )}
     </div>
   )

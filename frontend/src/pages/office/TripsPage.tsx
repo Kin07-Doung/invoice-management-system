@@ -6,7 +6,7 @@ import { api, fetchList, fetchOne } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  Loading, money, num, PageHeader, Pagination, tdCls, thCls, todayLocal,
+  Loading, Modal, money, num, PageHeader, Pagination, tdCls, thCls, todayLocal,
 } from '../../components/ui'
 
 const TRIP_STATUSES = ['', 'PLANNED', 'APPROVED', 'LOADING', 'ON_ROAD', 'COMPLETED', 'CLOSED', 'CANCELLED']
@@ -21,19 +21,12 @@ export default function TripsPage() {
   const [date, setDate] = useState(todayLocal())
   const [status, setStatus] = useState('')
   const [type, setType] = useState('')
-  const [selectedId, setSelectedId] = useState<number | null>(() => {
-    const trip = params.get('trip')
-    return trip ? Number(trip) : null
-  })
+  // The open trip lives in the URL (?trip=ID) so links from Planning and the back button work.
+  const selectedId = Number(params.get('trip')) || null
   const [truckId, setTruckId] = useState('')
   const [driverId, setDriverId] = useState('')
   const [notes, setNotes] = useState('')
   const [message, setMessage] = useState('')
-
-  useEffect(() => {
-    const trip = params.get('trip')
-    if (trip) setSelectedId(Number(trip))
-  }, [params])
 
   const listQuery = useQuery({
     queryKey: ['trips-office', page, date, status, type],
@@ -95,6 +88,15 @@ export default function TripsPage() {
     onSuccess: () => { setMessage('Job moved.'); invalidate() },
   })
 
+  const openTrip = (id: number) => {
+    setMessage('')
+    updateMutation.reset()
+    actionMutation.reset()
+    moveStopMutation.reset()
+    moveJobMutation.reset()
+    setParams({ trip: String(id) })
+  }
+
   // Moves are only allowed into PLANNED trips of the same day (the API enforces this too).
   const moveTargets = (allTripsQuery.data?.items ?? []).filter((tr: any) => tr.id !== selectedId && tr.status === 'PLANNED' && tr.trip_date === trip?.trip_date)
 
@@ -115,8 +117,6 @@ export default function TripsPage() {
           </>
         )}
       />
-      <ErrorBox error={updateMutation.error ?? actionMutation.error ?? moveStopMutation.error ?? moveJobMutation.error} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
 
       <Card className="mb-6">
         {listQuery.isLoading ? <Loading /> : (
@@ -125,7 +125,7 @@ export default function TripsPage() {
               <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thCls}>Stops</th><th className={thCls}>Load vs capacity</th><th className={thCls}>Status</th></tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((tr: any) => (
-                  <tr key={tr.id} onClick={() => { setSelectedId(tr.id); setParams(tr.id ? { trip: String(tr.id) } : {}) }} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === tr.id ? 'bg-brand-50' : ''}`}>
+                  <tr key={tr.id} onClick={() => openTrip(tr.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === tr.id ? 'bg-brand-50' : ''}`}>
                     <td className={tdCls}><span className="font-medium">{tr.trip_no}</span><div className="text-xs text-slate-400">{tr.trip_date}</div></td>
                     <td className={tdCls}><Badge value={tr.delivery_type} /></td>
                     <td className={tdCls}>{tr.truck?.plate_no ?? '—'}<div className="text-xs text-slate-400">{tr.truck?.truck_type}</div></td>
@@ -144,23 +144,29 @@ export default function TripsPage() {
       </Card>
 
       {selectedId !== null && (
-        <Card className="p-4">
+        <Modal
+          title={trip ? <>{trip.trip_no} <Badge value={trip.delivery_type} /> <Badge value={trip.status} /></> : 'Trip'}
+          subtitle={trip && (
+            <>
+              <p>{trip.trip_date} · {trip.stops?.length ?? 0} stop(s) · {num(trip.planned_cartons)} cartons · {num(trip.planned_kg, 2)} kg</p>
+              <p className="text-xs text-slate-400">Capacity cartons {num(trip.cartons_pct ? `${trip.cartons_pct}%` : trip.capacity_cartons)} · kg {num(trip.kg_pct ? `${trip.kg_pct}%` : trip.capacity_kg)}</p>
+            </>
+          )}
+          actions={trip && (
+            <>
+              <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/trip-sheet.pdf`} target="_blank" rel="noreferrer">Trip sheet</a>
+              <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/pick-list.pdf`} target="_blank" rel="noreferrer">Pick list</a>
+              <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/loading-list.pdf`} target="_blank" rel="noreferrer">Loading list</a>
+            </>
+          )}
+          closeOnBackdrop={false}
+          onClose={() => setParams({}, { replace: true })}
+        >
+          <ErrorBox error={updateMutation.error ?? actionMutation.error ?? moveStopMutation.error ?? moveJobMutation.error} />
+          {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
           {detailQuery.isLoading ? <Loading /> : trip ? (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold">{trip.trip_no} <Badge value={trip.delivery_type} /> <Badge value={trip.status} /></h2>
-                  <p className="text-sm text-slate-500">{trip.trip_date} · {trip.stops?.length ?? 0} stop(s) · {num(trip.planned_cartons)} cartons · {num(trip.planned_kg, 2)} kg</p>
-                  <p className="text-xs text-slate-400">Capacity cartons {num(trip.cartons_pct ? `${trip.cartons_pct}%` : trip.capacity_cartons)} · kg {num(trip.kg_pct ? `${trip.kg_pct}%` : trip.capacity_kg)}</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/trip-sheet.pdf`} target="_blank" rel="noreferrer">Trip sheet</a>
-                  <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/pick-list.pdf`} target="_blank" rel="noreferrer">Pick list</a>
-                  <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/loading-list.pdf`} target="_blank" rel="noreferrer">Loading list</a>
-                </div>
-              </div>
-
-              <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 p-3 md:grid-cols-4">
+              <div className="grid gap-3 rounded-lg border border-slate-200 p-3 md:grid-cols-4">
                 <div>
                   <label className={labelCls}>Truck</label>
                   <select className={inputCls} value={truckId} onChange={(e) => setTruckId(e.target.value)} disabled={!can('planning.manage')}>
@@ -229,7 +235,7 @@ export default function TripsPage() {
               </div>
             </>
           ) : <Empty text="Trip not found." />}
-        </Card>
+        </Modal>
       )}
     </div>
   )

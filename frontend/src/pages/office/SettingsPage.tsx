@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
-import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, PageHeader, tdCls, thCls } from '../../components/ui'
+import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, tdCls, thCls } from '../../components/ui'
 
 const REQUIRED_FIELDS = ['invoice_no', 'invoice_date', 'customer_code', 'item_code', 'qty', 'amount']
 const OPTIONAL_FIELDS = ['unit', 'payment_terms', 'address_code', 'line_amount', 'remarks']
@@ -222,6 +222,17 @@ function ExcelMappingsSection() {
     },
   })
 
+  const openForm = () => {
+    saveMutation.reset()
+    setMessage('')
+    setShowForm(true)
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    reset()
+  }
+
   const startEdit = (m: any) => {
     setEditingId(m.id)
     setForm({
@@ -229,7 +240,7 @@ function ExcelMappingsSection() {
       header_row: m.header_row ?? 1, date_format: m.date_format ?? '', is_default: Boolean(m.is_default),
       mapping: Object.fromEntries(ALL_FIELDS.map((f) => [f, m.mapping?.[f] ?? ''])),
     })
-    setShowForm(true)
+    openForm()
   }
 
   const set = (name: string, value: any) => setForm((prev) => ({ ...prev, [name]: value }))
@@ -240,44 +251,45 @@ function ExcelMappingsSection() {
     <Card className="mt-8 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Excel column mappings</h2>
-        <button className={btnPrimary} onClick={() => { if (!showForm) reset(); setShowForm((v) => !v) }}>
-          {showForm ? 'Close form' : 'New mapping'}
-        </button>
+        <button className={btnPrimary} onClick={() => { reset(); openForm() }}>New mapping</button>
       </div>
-      <ErrorBox error={saveMutation.error ?? deleteMutation.error} />
+      <ErrorBox error={deleteMutation.error} />
       {message && <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</div>}
 
       {showForm && (
-        <form className="mb-5 grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate() }}>
-          <div><label className={labelCls}>Mapping name *</label><input className={inputCls} required value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
-          <div><label className={labelCls}>Layout *</label>
-            <select className={inputCls} value={form.layout} onChange={(e) => set('layout', e.target.value)}>
-              <option value="LINE">LINE — one row per item line</option>
-              <option value="HEADER">HEADER — one row per invoice</option>
-            </select>
-          </div>
-          <div><label className={labelCls}>Sheet name</label><input className={inputCls} value={form.sheet_name ?? ''} onChange={(e) => set('sheet_name', e.target.value)} /></div>
-          <div><label className={labelCls}>Header row</label><input className={inputCls} type="number" min={1} max={20} value={form.header_row} onChange={(e) => set('header_row', e.target.value)} /></div>
-          <div><label className={labelCls}>Date format</label><input className={inputCls} value={form.date_format ?? ''} onChange={(e) => set('date_format', e.target.value)} placeholder="e.g. Y-m-d" /></div>
-          <label className="flex items-center gap-2 pb-2 text-sm">
-            <input type="checkbox" checked={Boolean(form.is_default)} onChange={(e) => set('is_default', e.target.checked)} /> Default mapping
-          </label>
-          <div className="sm:col-span-2 xl:col-span-3">
-            <p className="mb-2 text-sm font-medium text-slate-700">Excel header for each system field</p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {REQUIRED_FIELDS.map((f) => (
-                <div key={f}><label className={labelCls}>{f} *</label><input className={inputCls} required={editingId === null} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
-              ))}
-              {OPTIONAL_FIELDS.map((f) => (
-                <div key={f}><label className={labelCls}>{f} (optional)</label><input className={inputCls} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
-              ))}
+        <Modal title={editingId === null ? 'Create Excel mapping' : 'Edit Excel mapping'} closeOnBackdrop={false} onClose={closeForm}>
+          <ErrorBox error={saveMutation.error} />
+          <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate() }}>
+            <div><label className={labelCls}>Mapping name *</label><input className={inputCls} required value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
+            <div><label className={labelCls}>Layout *</label>
+              <select className={inputCls} value={form.layout} onChange={(e) => set('layout', e.target.value)}>
+                <option value="LINE">LINE — one row per item line</option>
+                <option value="HEADER">HEADER — one row per invoice</option>
+              </select>
             </div>
-          </div>
-          <div className="flex items-end gap-2">
-            <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save mapping'}</button>
-            <button type="button" className={btnSecondary} onClick={() => { setShowForm(false); reset() }}>Cancel</button>
-          </div>
-        </form>
+            <div><label className={labelCls}>Sheet name</label><input className={inputCls} value={form.sheet_name ?? ''} onChange={(e) => set('sheet_name', e.target.value)} /></div>
+            <div><label className={labelCls}>Header row</label><input className={inputCls} type="number" min={1} max={20} value={form.header_row} onChange={(e) => set('header_row', e.target.value)} /></div>
+            <div><label className={labelCls}>Date format</label><input className={inputCls} value={form.date_format ?? ''} onChange={(e) => set('date_format', e.target.value)} placeholder="e.g. Y-m-d" /></div>
+            <label className="flex items-center gap-2 pb-2 text-sm">
+              <input type="checkbox" checked={Boolean(form.is_default)} onChange={(e) => set('is_default', e.target.checked)} /> Default mapping
+            </label>
+            <div className="sm:col-span-2 xl:col-span-3">
+              <p className="mb-2 text-sm font-medium text-slate-700">Excel header for each system field</p>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {REQUIRED_FIELDS.map((f) => (
+                  <div key={f}><label className={labelCls}>{f} *</label><input className={inputCls} required={editingId === null} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
+                ))}
+                {OPTIONAL_FIELDS.map((f) => (
+                  <div key={f}><label className={labelCls}>{f} (optional)</label><input className={inputCls} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-end gap-2">
+              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save mapping'}</button>
+              <button type="button" className={btnSecondary} onClick={closeForm}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {listQuery.isLoading ? <Loading /> : (

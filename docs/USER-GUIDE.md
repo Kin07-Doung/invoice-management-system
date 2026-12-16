@@ -18,8 +18,9 @@ Statuses you will see everywhere:
 2. Wait for the status to change from *Parsing* to *Validated* (a few seconds; large files up to a minute).
 3. Check the totals: **OK**, **Error**, **Duplicate**, **Hold**. Use the filter to see bad rows and their messages.
 4. Click **Download error rows** to get an Excel of the rows that need fixing.
-5. Click **Confirm import**. Only OK rows become invoices; they are split into F/C/N jobs and scheduled automatically.
-6. Fix the error rows (or the master data — see below) and upload them again as a new file.
+5. Click **Confirm import**. Only invoices whose rows are **all OK** are imported (one bad
+   item blocks that whole invoice, so nothing is left off a delivery); they are split into F/C/N jobs and scheduled automatically.
+6. Fix the error rows (or the master data — see below) and upload **all rows of those invoices** again as a new file.
 
 **Common row messages**
 
@@ -27,6 +28,8 @@ Statuses you will see everywhere:
 |---|---|
 | Unknown customer — add customer first | Add the customer in **Master Data → Customers**, then re-upload the row |
 | Customer missing zone/address (HOLD) | Open the customer, add a delivery address with a zone |
+| This row is correct, but invoice … cannot be imported until row(s) … are fixed | Fix the rows named in the message, then re-upload the whole invoice |
+| Duplicate line in this file | The same item, qty and amount appears twice on one invoice. Delete the extra row, or combine them into one row |
 | Unknown item | Add the product in **Master Data → Products** (or bulk import) |
 | Set product type F/C/N | Edit the product and set Frozen / Chill / Normal |
 | Duplicate | The invoice number was already imported — nothing to do |

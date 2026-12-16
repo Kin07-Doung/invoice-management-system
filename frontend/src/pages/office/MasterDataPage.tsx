@@ -1,11 +1,11 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  Loading, money, num, PageHeader, Pagination, Tabs, tdCls, thCls,
+  Loading, Modal, money, num, PageHeader, Pagination, Tabs, tdCls, thCls,
 } from '../../components/ui'
 
 type FieldType = 'text' | 'number' | 'select' | 'checkbox' | 'time' | 'date' | 'textarea' | 'days' | 'password'
@@ -185,7 +185,7 @@ export default function MasterDataPage() {
       {tab === 'products' && can('master.manage') && <ProductImport />}
       <EntitySection key={activeConfig.key} config={activeConfig} />
       {tab === 'customers' && selectedCustomerId !== null && (
-        <CustomerAddresses customerId={selectedCustomerId} zones={zones} canManage={can('customers.manage')} />
+        <CustomerAddresses customerId={selectedCustomerId} zones={zones} canManage={can('customers.manage')} onClose={() => setSelectedCustomerId(null)} />
       )}
     </div>
   )
@@ -263,16 +263,26 @@ function EntitySection({ config }: { config: EntityConfig }) {
     },
   })
 
+  const openForm = (id: number | null, values: Record<string, any>) => {
+    saveMutation.reset()
+    setMessage('')
+    setEditingId(id)
+    setForm(values)
+    setShowForm(true)
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    setEditingId(null)
+  }
+
   const startEdit = (row: any) => {
     const next = defaultForm(config.fields)
     for (const f of config.fields) {
       if (f.name === 'password' || f.name === 'email') next[f.name] = ''
       else if (row[f.name] !== undefined) next[f.name] = row[f.name]
     }
-    setForm(next)
-    setEditingId(row.id)
-    setShowForm(true)
-    setMessage('')
+    openForm(row.id, next)
   }
 
   const onSubmit = (e: FormEvent) => {
@@ -284,35 +294,28 @@ function EntitySection({ config }: { config: EntityConfig }) {
 
   return (
     <>
-      <ErrorBox error={saveMutation.error ?? deleteMutation.error ?? listQuery.error} />
+      <ErrorBox error={deleteMutation.error ?? listQuery.error} />
       {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
 
       {canManage && (
         <div className="mb-4">
-          <button
-            className={btnPrimary}
-            onClick={() => {
-              setEditingId(null)
-              setForm(defaultForm(config.fields))
-              setShowForm((v) => !v)
-            }}
-          >{showForm ? 'Close form' : `New ${config.label.replace(/s$/, '').toLowerCase()}`}</button>
+          <button className={btnPrimary} onClick={() => openForm(null, defaultForm(config.fields))}>{`New ${config.label.replace(/s$/, '').toLowerCase()}`}</button>
         </div>
       )}
 
       {showForm && canManage && (
-        <Card className="mb-6 p-4">
-          <h2 className="mb-3 font-semibold">{editingId === null ? 'Create' : 'Edit'} {config.label.toLowerCase().replace(/s$/, '')}</h2>
+        <Modal title={`${editingId === null ? 'Create' : 'Edit'} ${config.label.toLowerCase().replace(/s$/, '')}`} closeOnBackdrop={false} onClose={closeForm}>
+          <ErrorBox error={saveMutation.error} />
           <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {config.fields.map((f) => (
               <FieldInput key={f.name} field={f} value={form[f.name]} onChange={(v) => setField(f.name, v)} />
             ))}
             <div className="flex items-end gap-2">
               <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
-              <button type="button" className={btnSecondary} onClick={() => { setShowForm(false); setEditingId(null) }}>Cancel</button>
+              <button type="button" className={btnSecondary} onClick={closeForm}>Cancel</button>
             </div>
           </form>
-        </Card>
+        </Modal>
       )}
 
       <Card>
@@ -425,8 +428,9 @@ function FieldInput({ field, value, onChange }: { field: FieldSpec; value: any; 
   )
 }
 
-function CustomerAddresses({ customerId, zones, canManage }: { customerId: number; zones: any[]; canManage: boolean }) {
+function CustomerAddresses({ customerId, zones, canManage, onClose }: { customerId: number; zones: any[]; canManage: boolean; onClose: () => void }) {
   const queryClient = useQueryClient()
+  const formRef = useRef<HTMLFormElement>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [form, setForm] = useState<Record<string, any>>({
     branch_name: '', address_code: '', address_text: '', lat: '', lng: '', zone_id: '', receiving_start: '', receiving_end: '', is_default: false,
@@ -486,18 +490,23 @@ function CustomerAddresses({ customerId, zones, canManage }: { customerId: numbe
       receiving_start: (a.receiving_start ?? '').slice(0, 5), receiving_end: (a.receiving_end ?? '').slice(0, 5),
       is_default: Boolean(a.is_default),
     })
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
 
   const set = (name: string, value: any) => setForm((prev) => ({ ...prev, [name]: value }))
 
   return (
-    <Card className="mt-6 p-4">
-      <h2 className="font-semibold">Branches &amp; delivery addresses{customer ? ` — ${customer.name} (${customer.customer_code})` : ''}</h2>
+    <Modal
+      title="Branches & delivery addresses"
+      subtitle={customer && `${customer.name} (${customer.customer_code})`}
+      closeOnBackdrop={false}
+      onClose={onClose}
+    >
       <ErrorBox error={saveMutation.error ?? deleteMutation.error} />
       {message && <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</div>}
 
       {detailQuery.isLoading ? <Loading /> : (
-        <div className="mt-3 space-y-2">
+        <div className="space-y-2">
           {(customer?.addresses ?? []).map((a: any) => (
             <div key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
               <strong>{a.branch_name || a.address_code || 'Branch'}</strong>
@@ -517,7 +526,7 @@ function CustomerAddresses({ customerId, zones, canManage }: { customerId: numbe
       )}
 
       {canManage && (
-        <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate() }}>
+        <form ref={formRef} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate() }}>
           <div><label className={labelCls}>Branch name</label><input className={inputCls} value={form.branch_name} onChange={(e) => set('branch_name', e.target.value)} /></div>
           <div><label className={labelCls}>Address code</label><input className={inputCls} value={form.address_code} onChange={(e) => set('address_code', e.target.value)} placeholder="Optional — matched from Excel" /></div>
           <div><label className={labelCls}>Zone</label>
@@ -544,7 +553,7 @@ function CustomerAddresses({ customerId, zones, canManage }: { customerId: numbe
           </div>
         </form>
       )}
-    </Card>
+    </Modal>
   )
 }
 

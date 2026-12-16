@@ -168,6 +168,89 @@ class UploadValidationTest extends TestCase
         $this->assertSame(2, $invoice->fresh()->jobs()->count());
     }
 
+    /** @param list<array<int, mixed>> $rows */
+    private function parseRows(string $name, array $rows): UploadBatch
+    {
+        $mapping = $this->defaultMapping();
+        $this->writeXlsx("uploads/{$name}.xlsx", $rows);
+        $batch = UploadBatch::create([
+            'file_name' => "{$name}.xlsx",
+            'storage_path' => "uploads/{$name}.xlsx",
+            'excel_mapping_id' => $mapping->id,
+            'status' => UploadBatchStatus::PARSING,
+        ]);
+        app(ExcelParseService::class)->parse($batch);
+
+        return $batch->refresh();
+    }
+
+    public function test_invoice_with_one_bad_item_is_not_imported_but_other_invoices_are(): void
+    {
+        [$customer] = $this->makeCustomer($this->makeZone());
+        $this->makeProduct(DeliveryType::FROZEN, ['item_code' => 'FRZ-OK']);
+        $this->makeProduct(DeliveryType::NORMAL, ['item_code' => 'NRM-OK']);
+
+        $batch = $this->parseRows('test-incomplete', [
+            ['INV-BAD', '2026-12-15', $customer->customer_code, 'FRZ-OK', 10, 150, 'PCS', 'COD', 'MAIN', ''],
+            ['INV-BAD', '2026-12-15', $customer->customer_code, 'ITM-UNKNOWN', 5, 50, 'PCS', 'COD', 'MAIN', ''],
+            ['INV-GOOD', '2026-12-15', $customer->customer_code, 'NRM-OK', 2, 20, 'PCS', 'COD', 'MAIN', ''],
+        ]);
+
+        $this->assertSame(1, (int) $batch->ok_rows);
+        $this->assertSame(2, (int) $batch->error_rows);
+        $blocked = $batch->rows()->where('row_number', 2)->firstOrFail();
+        $this->assertSame(
+            ['This row is correct, but invoice INV-BAD cannot be imported until row(s) 3 are fixed.'],
+            $blocked->error_messages,
+        );
+
+        $this->assertSame(1, app(ConfirmImportService::class)->confirm($batch));
+
+        $this->assertDatabaseMissing('invoices', ['invoice_no' => 'INV-BAD']);
+        $this->assertDatabaseHas('invoices', ['invoice_no' => 'INV-GOOD']);
+    }
+
+    public function test_repeated_line_blocks_the_invoice_instead_of_dropping_the_line(): void
+    {
+        [$customer] = $this->makeCustomer($this->makeZone());
+        $this->makeProduct(DeliveryType::NORMAL, ['item_code' => 'NRM-REP']);
+        $row = ['INV-REP', '2026-12-15', $customer->customer_code, 'NRM-REP', 5, 50, 'PCS', 'COD', 'MAIN', ''];
+
+        $batch = $this->parseRows('test-repeated', [$row, $row]);
+
+        $this->assertSame(0, app(ConfirmImportService::class)->confirm($batch));
+        $this->assertDatabaseMissing('invoices', ['invoice_no' => 'INV-REP']);
+    }
+
+    public function test_confirm_skips_incomplete_invoice_from_a_batch_validated_earlier(): void
+    {
+        [$customer] = $this->makeCustomer($this->makeZone());
+        $this->makeProduct(DeliveryType::NORMAL, ['item_code' => 'NRM-OLD']);
+        $batch = $this->parseRows('test-old', [
+            ['INV-OLD', '2026-12-15', $customer->customer_code, 'NRM-OLD', 5, 50, 'PCS', 'COD', 'MAIN', ''],
+            ['INV-OLD', '2026-12-15', $customer->customer_code, 'ITM-UNKNOWN', 1, 10, 'PCS', 'COD', 'MAIN', ''],
+        ]);
+        $batch->rows()->where('row_number', 2)->update(['status' => UploadRowStatus::OK->value]);
+
+        $this->assertSame(0, app(ConfirmImportService::class)->confirm($batch));
+        $this->assertDatabaseMissing('invoices', ['invoice_no' => 'INV-OLD']);
+    }
+
+    public function test_file_with_customer_missing_zone_is_validated_with_hold_rows(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        [$customer, $address] = $this->makeCustomer($this->makeZone());
+        $address->update(['zone_id' => null]);
+        $this->makeProduct(DeliveryType::NORMAL, ['item_code' => 'NRM-HOLD']);
+
+        $batch = $this->parseRows('test-hold', [
+            ['INV-HOLD', '2026-12-15', $customer->customer_code, 'NRM-HOLD', 5, 50, 'PCS', 'COD', '', ''],
+        ]);
+
+        $this->assertSame(UploadBatchStatus::VALIDATED, $batch->status);
+        $this->assertSame(1, (int) $batch->hold_rows);
+    }
+
     public function test_missing_required_column_rejects_whole_file(): void
     {
         $mapping = $this->defaultMapping();

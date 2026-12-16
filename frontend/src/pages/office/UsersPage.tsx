@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
-import { Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
+import { Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
 
 const ROLES = ['admin', 'sales', 'dispatcher', 'warehouse', 'driver', 'accounting', 'management']
 
@@ -63,6 +63,17 @@ export default function UsersPage() {
     },
   })
 
+  const openForm = () => {
+    saveMutation.reset()
+    setMessage('')
+    setShowForm(true)
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    reset()
+  }
+
   const startEdit = (u: any) => {
     setEditingId(u.id)
     setForm({
@@ -70,7 +81,7 @@ export default function UsersPage() {
       locale: u.locale ?? 'en', telegram_chat_id: u.telegram_chat_id ?? '',
       active: Boolean(u.active), roles: Array.isArray(u.roles) ? u.roles : [],
     })
-    setShowForm(true)
+    openForm()
   }
 
   const set = (name: string, value: any) => setForm((prev) => ({ ...prev, [name]: value }))
@@ -90,14 +101,14 @@ export default function UsersPage() {
       <PageHeader
         title={t('nav.users')}
         subtitle="Office and driver login accounts with role-based permissions."
-        actions={<button className={btnPrimary} onClick={() => { if (!showForm) reset(); setShowForm((v) => !v) }}>{showForm ? 'Close form' : 'New user'}</button>}
+        actions={<button className={btnPrimary} onClick={() => { reset(); openForm() }}>New user</button>}
       />
-      <ErrorBox error={saveMutation.error ?? deleteMutation.error ?? listQuery.error} />
+      <ErrorBox error={deleteMutation.error ?? listQuery.error} />
       {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
 
       {showForm && (
-        <Card className="mb-6 p-4">
-          <h2 className="mb-3 font-semibold">{editingId === null ? 'Create user' : 'Edit user'}</h2>
+        <Modal title={editingId === null ? 'Create user' : 'Edit user'} closeOnBackdrop={false} onClose={closeForm}>
+          <ErrorBox error={saveMutation.error} />
           <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div><label className={labelCls}>Full name *</label><input className={inputCls} required value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
             <div><label className={labelCls}>Email *</label><input className={inputCls} type="email" required value={form.email} onChange={(e) => set('email', e.target.value)} /></div>
@@ -126,10 +137,10 @@ export default function UsersPage() {
             </label>
             <div className="flex items-end gap-2">
               <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save user'}</button>
-              <button type="button" className={btnSecondary} onClick={() => { setShowForm(false); reset() }}>Cancel</button>
+              <button type="button" className={btnSecondary} onClick={closeForm}>Cancel</button>
             </div>
           </form>
-        </Card>
+        </Modal>
       )}
 
       <Card>

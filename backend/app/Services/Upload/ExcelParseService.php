@@ -56,7 +56,38 @@ class ExcelParseService
         $import->assertHeaderFound();
 
         $batch->update(['column_matches' => $import->columnMatches()]);
+        $this->blockIncompleteInvoices($batch);
         $this->finalize($batch->refresh());
+    }
+
+    /**
+     * An invoice is imported whole or not at all: when any of its rows has a problem, its OK rows
+     * become ERROR too, with a message naming the rows to fix.
+     */
+    private function blockIncompleteInvoices(UploadBatch $batch): void
+    {
+        $problemRows = UploadRow::query()
+            ->where('batch_id', $batch->id)
+            ->where('status', '!=', UploadRowStatus::OK->value)
+            ->whereNotNull('invoice_no')
+            ->orderBy('row_number')
+            ->get(['invoice_no', 'row_number'])
+            ->groupBy('invoice_no');
+
+        foreach ($problemRows as $invoiceNo => $rows) {
+            UploadRow::query()
+                ->where('batch_id', $batch->id)
+                ->where('invoice_no', (string) $invoiceNo)
+                ->where('status', UploadRowStatus::OK->value)
+                ->update([
+                    'status' => UploadRowStatus::ERROR->value,
+                    'error_messages' => json_encode([sprintf(
+                        'This row is correct, but invoice %s cannot be imported until row(s) %s are fixed.',
+                        $invoiceNo,
+                        $rows->pluck('row_number')->implode(', '),
+                    )], JSON_UNESCAPED_UNICODE),
+                ]);
+        }
     }
 
     /** Recompute batch counters from upload_rows and raise alerts for ERROR/HOLD rows. */
@@ -93,7 +124,7 @@ class ExcelParseService
                 ->where('batch_id', $batch->id)
                 ->where('status', UploadRowStatus::HOLD->value)
                 ->pluck('mapped_json')
-                ->map(fn ($j) => data_get(json_decode((string) $j, true), 'customer_code'))
+                ->map(fn ($mapped) => data_get($mapped, 'customer_code'))
                 ->filter()
                 ->unique()
                 ->take(10)
