@@ -113,6 +113,7 @@ management are alerted.
   file has a header with the same name.
 - **Settings** — cut-off time per delivery type, invoice-return alert time, *Normal goods on Chill trucks*
   switch, default max stops, warehouse location, Excel column mapping, Telegram bot token, and *Login security*:
-  how long an office user may be inactive (15 minutes to 8 hours) before they must log in again. The driver app is not affected.
+  how long an office user may be inactive (15 minutes to 8 hours) before they must log in again (not the driver app), and how many wrong
+  passwords block a login and for how long. To unblock a user sooner, set a new password in Users & Roles.
 - **Users & Roles** — create users and give them a role (Sales, Dispatcher, Warehouse, Driver, Accounting,
   Management, Admin). A driver user must also be linked to a driver record in Master Data.

@@ -27,10 +27,16 @@ class SettingsRepository
         'telegram_bot_token' => null,       // stored encrypted
         'telegram_enabled' => false,
         'session_timeout_minutes' => 120,
+        'login_max_attempts' => 5,
+        'login_lock_minutes' => 15,
     ];
 
-    /** Allowed range for session_timeout_minutes; the upper limit matches SESSION_LIFETIME. */
-    public const SESSION_TIMEOUT_RANGE = [5, 480];
+    /** Allowed [min, max] of whole-number settings. The session timeout's upper limit matches SESSION_LIFETIME. */
+    public const INTEGER_RANGES = [
+        'session_timeout_minutes' => [5, 480],
+        'login_max_attempts' => [3, 20],
+        'login_lock_minutes' => [1, 1440],
+    ];
 
     /** Keys that are stored encrypted and never returned in plain text by the API. */
     public const SECRET_KEYS = ['telegram_bot_token'];
@@ -50,6 +56,8 @@ class SettingsRepository
         'telegram_bot_token' => 'Telegram bot token',
         'telegram_enabled' => 'Send alerts to Telegram',
         'session_timeout_minutes' => 'Office users must log in again after this long without activity',
+        'login_max_attempts' => 'Wrong passwords allowed before login is blocked',
+        'login_lock_minutes' => 'How long login stays blocked',
     ];
 
     /** @var array<string, mixed>|null */
@@ -156,6 +164,16 @@ class SettingsRepository
     public function sessionTimeoutMinutes(): int
     {
         return (int) $this->get('session_timeout_minutes');
+    }
+
+    public function loginMaxAttempts(): int
+    {
+        return (int) $this->get('login_max_attempts');
+    }
+
+    public function loginLockMinutes(): int
+    {
+        return (int) $this->get('login_lock_minutes');
     }
 
     /** @return array{0: float, 1: float} */

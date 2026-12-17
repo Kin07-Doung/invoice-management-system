@@ -77,11 +77,12 @@ export default function LoginPage() {
             {busy ? t('common.loading') : t('common.login')}
           </button>
         </form>
-        <div className="mt-6 rounded-md bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+        {/* Never in the built app: it would show everyone a working login. */}
+        {import.meta.env.DEV && <div className="mt-6 rounded-md bg-slate-50 p-3 text-xs leading-5 text-slate-600">
           <p className="font-semibold text-slate-700">Demo accounts (seeded locally, password: password)</p>
           <p>admin@ckb.local · dispatcher@ckb.local · warehouse@ckb.local</p>
           <p>accounting@ckb.local · sales@ckb.local · management@ckb.local</p>
-        </div>
+        </div>}
       </Card>
     </div>
   )

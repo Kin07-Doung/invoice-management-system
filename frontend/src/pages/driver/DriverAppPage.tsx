@@ -170,7 +170,7 @@ export default function DriverAppPage() {
             {loginError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{loginError}</div>}
             <button type="submit" className={`${btnPrimary} w-full`} disabled={loginBusy}>{loginBusy ? 'Signing in…' : 'Sign in'}</button>
           </form>
-          <p className="mt-4 text-xs text-slate-400">Local demo: driver1@ckb.local / password</p>
+          {import.meta.env.DEV && <p className="mt-4 text-xs text-slate-400">Local demo: driver1@ckb.local / password</p>}
         </Card>
       </div>
     )

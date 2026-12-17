@@ -7,15 +7,17 @@ use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\Auth\LoginGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    public function __construct(private readonly LoginGuard $loginGuard) {}
+
     /** Office login (Sanctum SPA cookie session). Accepts email or phone + password. */
     public function login(Request $request): JsonResponse
     {
@@ -33,7 +35,8 @@ class AuthController extends Controller
             ->orWhere('phone', $identifier)
             ->first();
 
-        if ($user === null || ! $user->active || ! Hash::check($request->input('password'), $user->password)) {
+        $matches = $this->loginGuard->passwordMatches($user, $identifier, $request->input('password'), (string) $request->ip());
+        if (! $matches || ! $user->active) {
             throw ValidationException::withMessages([
                 'identifier' => ['These credentials do not match our records.'],
             ]);
@@ -67,7 +70,8 @@ class AuthController extends Controller
         $isDriver = $user !== null
             && ($user->hasRole(Role::DRIVER->value) || $user->can(Permission::DRIVER_APP->value));
 
-        if ($user === null || ! $isDriver || ! $user->active || ! Hash::check($request->input('password'), $user->password)) {
+        $matches = $this->loginGuard->passwordMatches($user, $identifier, $request->input('password'), (string) $request->ip());
+        if (! $matches || ! $isDriver || ! $user->active) {
             throw ValidationException::withMessages([
                 'identifier' => ['These credentials do not match a driver account.'],
             ]);

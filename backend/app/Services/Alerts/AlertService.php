@@ -35,6 +35,8 @@ class AlertService
 
     public const TEMPERATURE_RETURN = 'TEMPERATURE_RETURN';
 
+    public const LOGIN_BLOCKED = 'LOGIN_BLOCKED';
+
     public function __construct(private readonly SettingsRepository $settings) {}
 
     /**

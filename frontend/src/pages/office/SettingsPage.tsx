@@ -11,6 +11,8 @@ const ALL_FIELDS = [...REQUIRED_FIELDS, ...OPTIONAL_FIELDS]
 const SESSION_TIMEOUTS = [
   [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours'], [480, '8 hours'],
 ] as const
+const LOGIN_ATTEMPTS = [3, 5, 10]
+const LOCK_TIMES = [[5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [1440, '24 hours']] as const
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function SettingsPage() {
@@ -123,12 +125,28 @@ export default function SettingsPage() {
 
           <Card className="mb-6 p-4">
             <h2 className="mb-4 font-semibold">Login security</h2>
-            <div className="max-w-sm">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div>
               <label className={labelCls} htmlFor="session-timeout">Log out automatically after no activity for</label>
               <select id="session-timeout" className={inputCls} value={values.session_timeout_minutes ?? ''} onChange={(e) => set('session_timeout_minutes', Number(e.target.value))}>
                 {SESSION_TIMEOUTS.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}
               </select>
               <p className="mt-1 text-xs text-slate-400">{descriptions.session_timeout_minutes}. The driver app is not affected.</p>
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="login-attempts">Block login after wrong passwords</label>
+              <select id="login-attempts" className={inputCls} value={values.login_max_attempts ?? ''} onChange={(e) => set('login_max_attempts', Number(e.target.value))}>
+                {LOGIN_ATTEMPTS.map((count) => <option key={count} value={count}>{count} wrong passwords</option>)}
+              </select>
+              <p className="mt-1 text-xs text-slate-400">Office and driver logins. Admins get an alert when an account is blocked.</p>
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="login-lock">Keep login blocked for</label>
+              <select id="login-lock" className={inputCls} value={values.login_lock_minutes ?? ''} onChange={(e) => set('login_lock_minutes', Number(e.target.value))}>
+                {LOCK_TIMES.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-slate-400">To unblock a user sooner, set a new password in Users & Roles.</p>
+            </div>
             </div>
           </Card>
 
