@@ -43,6 +43,15 @@ class SettingController extends Controller
                     'values' => ['invoice_return_alert_time must be HH:MM.'],
                 ]);
             }
+            if ($key === 'session_timeout_minutes') {
+                [$min, $max] = SettingsRepository::SESSION_TIMEOUT_RANGE;
+                $value = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+                if ($value === false) {
+                    throw ValidationException::withMessages([
+                        'values' => ["session_timeout_minutes must be between {$min} and {$max} minutes."],
+                    ]);
+                }
+            }
             if ($key === 'working_days') {
                 $value = array_values(array_map('intval', (array) $value));
             }

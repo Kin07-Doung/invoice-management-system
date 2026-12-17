@@ -2,11 +2,13 @@
 
 namespace App\Services\Upload;
 
+use App\Enums\CustomColumnTable;
 use App\Enums\PaymentTerms;
 use App\Enums\UploadBatchStatus;
 use App\Enums\UploadRowStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Jobs\ProcessInvoiceJob;
+use App\Models\CustomColumn;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Invoice;
@@ -14,7 +16,9 @@ use App\Models\InvoiceLine;
 use App\Models\Product;
 use App\Models\UploadBatch;
 use App\Models\UploadRow;
+use App\Services\CustomFields\CustomFieldService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,6 +37,11 @@ class ConfirmImportService
 
     /** @var array<string, Product> */
     private array $products = [];
+
+    /** @var Collection<int, CustomColumn>|null */
+    private ?Collection $customColumns = null;
+
+    public function __construct(private readonly CustomFieldService $customFields) {}
 
     /**
      * @return int number of invoices created
@@ -83,6 +92,20 @@ class ConfirmImportService
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function fittingCustomFields(array $values): array
+    {
+        if ($values === []) {
+            return [];
+        }
+        $this->customColumns ??= $this->customFields->columns(CustomColumnTable::INVOICES);
+
+        return $this->customFields->fitting($this->customColumns, $values);
+    }
+
     private function createInvoice(UploadBatch $batch, string $invoiceNo, $group, ?int $userId): Invoice
     {
         $first = (array) $group->first()->mapped_json;
@@ -104,8 +127,10 @@ class ConfirmImportService
             : $customer->payment_terms;
 
         $linesData = [];
+        $customFields = []; // an invoice has one value per added column: the first one filled in on its rows
         foreach ($group as $row) {
             $data = (array) $row->mapped_json;
+            $customFields += (array) ($data['custom_fields'] ?? []);
             if (! empty($data['lines']) && is_array($data['lines'])) {
                 foreach ($data['lines'] as $item) {
                     $qty = (float) ($item['qty'] ?? 0);
@@ -141,6 +166,7 @@ class ConfirmImportService
                 ? $invoiceDate->addDays((int) $customer->credit_days)->toDateString()
                 : $invoiceDate->toDateString(),
             'remarks' => $first['remarks'] ?? null,
+            'custom_fields' => $this->fittingCustomFields($customFields) ?: null,
             'imported_at' => now(),
             'created_by' => $userId ?? $batch->uploaded_by,
         ]);

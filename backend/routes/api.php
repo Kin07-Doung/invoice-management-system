@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CustomColumnController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DeliveryBoardController;
@@ -97,6 +98,16 @@ Route::prefix('v1')->group(function () {
             Route::delete('/customers/{customer}/addresses/{address}', [CustomerController::class, 'destroyAddress']);
         });
 
+        // Columns added by an admin ---------------------------------------------------
+        Route::get('/custom-columns', [CustomColumnController::class, 'index'])
+            ->middleware('permission:settings.manage|customers.manage|master.view|invoices.view');
+        Route::middleware('permission:settings.manage')->group(function () {
+            Route::post('/custom-columns', [CustomColumnController::class, 'store']);
+            Route::put('/column-layouts/{table}', [CustomColumnController::class, 'updateLayout']);
+            Route::put('/custom-columns/{customColumn}', [CustomColumnController::class, 'update']);
+            Route::delete('/custom-columns/{customColumn}', [CustomColumnController::class, 'destroy']);
+        });
+
         // Excel mappings ------------------------------------------------------------
         Route::middleware('permission:settings.manage|uploads.manage')->group(function () {
             Route::get('/excel-mappings', [ExcelMappingController::class, 'index']);
@@ -126,6 +137,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/invoices', [InvoiceController::class, 'index']);
             Route::get('/invoices/{invoice}', [InvoiceController::class, 'show']);
         });
+        Route::put('/invoices/{invoice}/custom-fields', [InvoiceController::class, 'updateCustomFields'])
+            ->middleware('permission:uploads.manage');
         Route::post('/invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])
             ->middleware('permission:invoices.cancel');
 

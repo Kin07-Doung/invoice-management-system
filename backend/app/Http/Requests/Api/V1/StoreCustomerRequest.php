@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\CustomColumnTable;
 use App\Enums\PaymentTerms;
+use App\Services\CustomFields\CustomFieldService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,7 +15,7 @@ class StoreCustomerRequest extends FormRequest
         return $this->user()?->can('customers.manage') === true;
     }
 
-    public function rules(): array
+    public function rules(CustomFieldService $customFields): array
     {
         $update = $this->isMethod('PUT') || $this->isMethod('PATCH');
         $id = $this->route('customer')?->id ?? $this->route('customer');
@@ -33,7 +35,13 @@ class StoreCustomerRequest extends FormRequest
             'delivery_days.*' => ['integer', 'between:1,7'],
             'salesperson_id' => ['nullable', 'integer', 'exists:users,id'],
             'active' => ['nullable', 'boolean'],
+            ...$customFields->rules(CustomColumnTable::CUSTOMERS, $update ? $this->route('customer')?->custom_fields : null),
         ];
+    }
+
+    public function attributes(): array
+    {
+        return app(CustomFieldService::class)->attributes(CustomColumnTable::CUSTOMERS);
     }
 
     protected function prepareForValidation(): void

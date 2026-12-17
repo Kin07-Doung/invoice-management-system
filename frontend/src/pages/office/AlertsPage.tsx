@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { Badge, btnSecondary, Card, Empty, ErrorBox, inputCls, Loading, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
+import { toast } from '../../lib/toast'
 
 export default function AlertsPage() {
   const { t } = useTranslation()
@@ -22,6 +23,7 @@ export default function AlertsPage() {
   const resolveMutation = useMutation({
     mutationFn: async (id: number) => (await api.post(`/api/v1/alerts/${id}/resolve`)).data.data,
     onSuccess: () => {
+      toast.success('Alert resolved.')
       void queryClient.invalidateQueries({ queryKey: ['alerts'] })
       void queryClient.invalidateQueries({ queryKey: ['alerts-open-count'] })
     },

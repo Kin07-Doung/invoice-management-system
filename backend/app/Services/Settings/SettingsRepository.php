@@ -26,7 +26,11 @@ class SettingsRepository
         'depot_lng' => 104.9282,
         'telegram_bot_token' => null,       // stored encrypted
         'telegram_enabled' => false,
+        'session_timeout_minutes' => 120,
     ];
+
+    /** Allowed range for session_timeout_minutes; the upper limit matches SESSION_LIFETIME. */
+    public const SESSION_TIMEOUT_RANGE = [5, 480];
 
     /** Keys that are stored encrypted and never returned in plain text by the API. */
     public const SECRET_KEYS = ['telegram_bot_token'];
@@ -45,6 +49,7 @@ class SettingsRepository
         'depot_lng' => 'Warehouse longitude (route start)',
         'telegram_bot_token' => 'Telegram bot token',
         'telegram_enabled' => 'Send alerts to Telegram',
+        'session_timeout_minutes' => 'Office users must log in again after this long without activity',
     ];
 
     /** @var array<string, mixed>|null */
@@ -99,10 +104,10 @@ class SettingsRepository
         return $this->cache;
     }
 
-    /** Values safe to send to the frontend (secrets masked). */
+    /** Values for the Settings page (secrets masked); internal keys such as column layouts are left out. */
     public function publicValues(): array
     {
-        $all = $this->all();
+        $all = array_intersect_key($this->all(), self::DEFAULTS);
         foreach (self::SECRET_KEYS as $k) {
             $all[$k] = empty($all[$k]) ? null : '********';
         }
@@ -146,6 +151,11 @@ class SettingsRepository
     public function invoiceReturnAlertTime(): string
     {
         return (string) $this->get('invoice_return_alert_time');
+    }
+
+    public function sessionTimeoutMinutes(): int
+    {
+        return (int) $this->get('session_timeout_minutes');
     }
 
     /** @return array{0: float, 1: float} */

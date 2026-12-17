@@ -10,6 +10,10 @@ use App\Models\ExcelMapping;
  * For each field it first tries the header saved in the Excel mapping, then a list of common
  * alternative names (e.g. "Sales No." or "Invoice Number" for invoice_no). Headers are compared
  * case-insensitively, ignoring punctuation and extra spaces. Columns that match nothing are ignored.
+ *
+ * Columns added by an admin match on their exact name. They come after the required fields and the headers
+ * saved in the mapping, but before the alternative names of optional fields (an added "Note" column wins
+ * over "Note" as another name for Remarks).
  */
 class ColumnMatcher
 {
@@ -78,9 +82,10 @@ class ColumnMatcher
     /**
      * @param  list<mixed>  $headerCells  header row cells by column index
      * @param  array<string, string>  $configured  system field => header saved in the Excel mapping
+     * @param  array<string, string>  $custom  key => name of each column added by an admin
      * @return array{fields: array<string, int>, matched: array<string, string>, missing: list<string>, ignored: list<string>}
      */
-    public function match(array $headerCells, array $configured = []): array
+    public function match(array $headerCells, array $configured = [], array $custom = []): array
     {
         $labels = array_map(fn ($cell) => trim((string) ($cell ?? '')), array_values($headerCells));
 
@@ -95,21 +100,33 @@ class ColumnMatcher
 
         $fields = [];
         $used = [];
-        foreach (array_keys(self::FIELD_LABELS) as $field) {
-            $candidates = self::SYNONYMS[$field];
-            $saved = trim((string) ($configured[$field] ?? ''));
-            if ($saved !== '') {
-                array_unshift($candidates, $saved);
+        $assign = function (string $field, array $candidates) use ($indexByName, &$fields, &$used): void {
+            if (isset($fields[$field])) {
+                return;
             }
-
             foreach ($candidates as $candidate) {
-                $index = $indexByName[self::normalize($candidate)] ?? null;
+                $index = $indexByName[self::normalize((string) $candidate)] ?? null;
                 if ($index !== null && ! isset($used[$index])) {
                     $fields[$field] = $index;
                     $used[$index] = true;
-                    break;
+
+                    return;
                 }
             }
+        };
+
+        $optional = array_diff(array_keys(self::FIELD_LABELS), ExcelMapping::REQUIRED_FIELDS);
+        foreach (ExcelMapping::REQUIRED_FIELDS as $field) {
+            $assign($field, [$configured[$field] ?? '', ...self::SYNONYMS[$field]]);
+        }
+        foreach ($optional as $field) {
+            $assign($field, [$configured[$field] ?? '']);
+        }
+        foreach ($custom as $key => $label) {
+            $assign($key, [$label]);
+        }
+        foreach ($optional as $field) {
+            $assign($field, self::SYNONYMS[$field]);
         }
 
         $matched = [];

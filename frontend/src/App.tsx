@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import OfficeLayout from './layouts/OfficeLayout'
@@ -19,8 +19,13 @@ import SettingsPage from './pages/office/SettingsPage'
 import UsersPage from './pages/office/UsersPage'
 import ReportsPage from './pages/office/ReportsPage'
 import { Loading } from './components/ui'
+import { Toaster } from './components/Toaster'
+import { apiErrorMessage } from './lib/api'
+import { toast } from './lib/toast'
 
 const queryClient = new QueryClient({
+  // Every failed save/delete also pops up: the error box on the page can be scrolled out of view.
+  mutationCache: new MutationCache({ onError: (error) => toast.error(apiErrorMessage(error)) }),
   defaultOptions: {
     queries: {
       retry: 1,
@@ -74,6 +79,7 @@ export default function App() {
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      <Toaster />
     </QueryClientProvider>
   )
 }

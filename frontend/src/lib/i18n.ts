@@ -15,7 +15,7 @@ const en = {
       search: 'Search', loading: 'Loading…', actions: 'Actions', status: 'Status', date: 'Date',
       confirm: 'Confirm', approve: 'Approve', print: 'Print', driverApp: 'Driver app',
     },
-    login: { title: 'Office login', identifier: 'Email or phone', password: 'Password', failed: 'Login failed' },
+    login: { title: 'Office login', identifier: 'Email or phone', password: 'Password', failed: 'Login failed', expired: 'You were logged out because there was no activity. Please log in again.' },
   },
 }
 
@@ -33,7 +33,7 @@ const kh = {
       search: 'ស្វែងរក', loading: 'កំពុងផ្ទុក…', actions: 'សកម្មភាព', status: 'ស្ថានភាព', date: 'កាលបរិច្ឆេទ',
       confirm: 'បញ្ជាក់', approve: 'អនុម័ត', print: 'បោះពុម្ព', driverApp: 'កម្មវិធីអ្នកបើកបរ',
     },
-    login: { title: 'ចូលគណនីការិយាល័យ', identifier: 'អ៊ីមែល ឬលេខទូរសព្ទ', password: 'ពាក្យសម្ងាត់', failed: 'ចូលគណនីបរាជ័យ' },
+    login: { title: 'ចូលគណនីការិយាល័យ', identifier: 'អ៊ីមែល ឬលេខទូរសព្ទ', password: 'ពាក្យសម្ងាត់', failed: 'ចូលគណនីបរាជ័យ', expired: 'អ្នកត្រូវបានចាកចេញដោយស្វ័យប្រវត្តិ ព្រោះគ្មានសកម្មភាព។ សូមចូលគណនីម្ដងទៀត។' },
   },
 }
 

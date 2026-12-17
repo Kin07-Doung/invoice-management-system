@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\CustomColumnTable;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreCustomerAddressRequest;
 use App\Http\Requests\Api\V1\StoreCustomerRequest;
@@ -9,12 +10,15 @@ use App\Http\Resources\CustomerAddressResource;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
+use App\Services\CustomFields\CustomFieldService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
+    public function __construct(private readonly CustomFieldService $customFields) {}
+
     public function index(Request $request): JsonResponse
     {
         $q = Customer::query()->with(['defaultAddress.zone'])->orderBy('customer_code');
@@ -42,7 +46,7 @@ class CustomerController extends Controller
     public function store(StoreCustomerRequest $request): JsonResponse
     {
         $customer = DB::transaction(function () use ($request) {
-            $customer = Customer::create($request->validated() + ['created_by' => $request->user()->id]);
+            $customer = Customer::create($this->customFields->apply(CustomColumnTable::CUSTOMERS, $request->validated()) + ['created_by' => $request->user()->id]);
 
             $addresses = $request->input('addresses');
             if (is_array($addresses)) {
@@ -82,7 +86,7 @@ class CustomerController extends Controller
 
     public function update(StoreCustomerRequest $request, Customer $customer): JsonResponse
     {
-        $customer->update($request->validated());
+        $customer->update($this->customFields->apply(CustomColumnTable::CUSTOMERS, $request->validated(), $customer->custom_fields));
 
         return response()->json(['data' => new CustomerResource($customer->fresh()->load(['addresses.zone', 'defaultAddress.zone']))]);
     }

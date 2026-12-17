@@ -108,7 +108,11 @@ management are alerted.
 - **Master Data** — products (single or **bulk import from Excel**), customers and branch addresses (zone,
   receiving hours, map coordinates), zones and route order, trucks (type, capacity, max stops, default driver),
   drivers, holidays.
+- **Manage columns** — on Customers, Products and Invoices, an admin can rename, hide and move columns, and add new ones (text, number, date, yes/no or a
+  list of choices). They show in the table and the form. A product import or invoice upload fills them when the Excel
+  file has a header with the same name.
 - **Settings** — cut-off time per delivery type, invoice-return alert time, *Normal goods on Chill trucks*
-  switch, default max stops, warehouse location, Excel column mapping, Telegram bot token.
+  switch, default max stops, warehouse location, Excel column mapping, Telegram bot token, and *Login security*:
+  how long an office user may be inactive (15 minutes to 8 hours) before they must log in again. The driver app is not affected.
 - **Users & Roles** — create users and give them a role (Sales, Dispatcher, Warehouse, Driver, Accounting,
   Management, Admin). A driver user must also be linked to a driver record in Master Data.

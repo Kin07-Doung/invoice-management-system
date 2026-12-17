@@ -3,10 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
 import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, tdCls, thCls } from '../../components/ui'
+import { toast } from '../../lib/toast'
 
 const REQUIRED_FIELDS = ['invoice_no', 'invoice_date', 'customer_code', 'item_code', 'qty', 'amount']
 const OPTIONAL_FIELDS = ['unit', 'payment_terms', 'address_code', 'line_amount', 'remarks']
 const ALL_FIELDS = [...REQUIRED_FIELDS, ...OPTIONAL_FIELDS]
+const SESSION_TIMEOUTS = [
+  [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours'], [480, '8 hours'],
+] as const
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function SettingsPage() {
@@ -14,7 +18,6 @@ export default function SettingsPage() {
   const queryClient = useQueryClient()
   const [values, setValues] = useState<Record<string, any>>({})
   const [descriptions, setDescriptions] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState('')
 
   const settingsQuery = useQuery({
     queryKey: ['settings'],
@@ -44,7 +47,7 @@ export default function SettingsPage() {
       return (await api.put('/api/v1/settings', { values: coerced })).data.data
     },
     onSuccess: () => {
-      setMessage('Settings saved.')
+      toast.success('Settings saved.')
       void queryClient.invalidateQueries({ queryKey: ['settings'] })
     },
   })
@@ -58,9 +61,8 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title={t('nav.settings')} subtitle="Business rules, cut-off times, depot, Telegram, and Excel column mappings." />
+      <PageHeader title={t('nav.settings')} subtitle="Business rules, cut-off times, depot, Telegram, login security, and Excel column mappings." />
       <ErrorBox error={saveMutation.error ?? settingsQuery.error} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
 
       {settingsQuery.isLoading ? <Loading /> : (
         <form onSubmit={onSubmit}>
@@ -119,6 +121,17 @@ export default function SettingsPage() {
             </div>
           </Card>
 
+          <Card className="mb-6 p-4">
+            <h2 className="mb-4 font-semibold">Login security</h2>
+            <div className="max-w-sm">
+              <label className={labelCls} htmlFor="session-timeout">Log out automatically after no activity for</label>
+              <select id="session-timeout" className={inputCls} value={values.session_timeout_minutes ?? ''} onChange={(e) => set('session_timeout_minutes', Number(e.target.value))}>
+                {SESSION_TIMEOUTS.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-slate-400">{descriptions.session_timeout_minutes}. The driver app is not affected.</p>
+            </div>
+          </Card>
+
           <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>
             {saveMutation.isPending ? 'Saving…' : 'Save settings'}
           </button>
@@ -166,7 +179,6 @@ function ExcelMappingsSection() {
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [message, setMessage] = useState('')
   const [form, setForm] = useState<Record<string, any>>({
     name: '', layout: 'LINE', sheet_name: '', header_row: 1, date_format: '', is_default: false,
     mapping: Object.fromEntries(ALL_FIELDS.map((f) => [f, ''])),
@@ -206,7 +218,7 @@ function ExcelMappingsSection() {
       return res.data.data
     },
     onSuccess: () => {
-      setMessage(editingId === null ? 'Excel mapping created.' : 'Excel mapping saved.')
+      toast.success(editingId === null ? 'Excel mapping created.' : 'Excel mapping saved.')
       reset()
       setShowForm(false)
       void queryClient.invalidateQueries({ queryKey: ['settings-excel-mappings'] })
@@ -217,14 +229,13 @@ function ExcelMappingsSection() {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => (await api.delete(`/api/v1/excel-mappings/${id}`)).data,
     onSuccess: () => {
-      setMessage('Excel mapping deleted.')
+      toast.success('Excel mapping deleted.')
       void queryClient.invalidateQueries({ queryKey: ['settings-excel-mappings'] })
     },
   })
 
   const openForm = () => {
     saveMutation.reset()
-    setMessage('')
     setShowForm(true)
   }
 
@@ -254,7 +265,6 @@ function ExcelMappingsSection() {
         <button className={btnPrimary} onClick={() => { reset(); openForm() }}>New mapping</button>
       </div>
       <ErrorBox error={deleteMutation.error} />
-      {message && <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</div>}
 
       {showForm && (
         <Modal title={editingId === null ? 'Create Excel mapping' : 'Edit Excel mapping'} closeOnBackdrop={false} onClose={closeForm}>

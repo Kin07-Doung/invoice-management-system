@@ -38,10 +38,12 @@ class InvoiceRowsImport implements ToCollection, WithChunkReading
 
     private readonly ColumnMatcher $matcher;
 
+    /** @param array<string, string> $customColumns key => name of each invoice column added by an admin */
     public function __construct(
         private readonly UploadBatch $batch,
         private readonly ExcelMapping $mapping,
         private readonly RowValidationService $validator,
+        private readonly array $customColumns = [],
     ) {
         $this->matcher = new ColumnMatcher;
     }
@@ -139,7 +141,7 @@ class InvoiceRowsImport implements ToCollection, WithChunkReading
 
         $found = [];
         foreach ($best['matched'] as $field => $header) {
-            $found[] = ColumnMatcher::FIELD_LABELS[$field].' ← "'.$header.'"';
+            $found[] = (ColumnMatcher::FIELD_LABELS[$field] ?? $this->customColumns[$field]).' ← "'.$header.'"';
         }
 
         throw new BusinessRuleException(
@@ -161,7 +163,7 @@ class InvoiceRowsImport implements ToCollection, WithChunkReading
             return;
         }
 
-        $result = $this->matcher->match($row, (array) $this->mapping->mapping);
+        $result = $this->matcher->match($row, (array) $this->mapping->mapping, $this->customColumns);
         $candidate = [
             'header_row' => $this->rowNumber,
             'matched' => $result['matched'],

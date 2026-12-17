@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { api, fetchList, fetchOne } from '../../lib/api'
+import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
@@ -16,6 +17,10 @@ const pct = (value: number | null | undefined) => (value === null || value === u
 /** Select options, always including the trip's own truck/driver (the list may be unavailable to this role). */
 const withCurrent = (items: any[] | undefined, current: any): any[] =>
   !current || items?.some((item) => item.id === current.id) ? items ?? [] : [current, ...(items ?? [])]
+
+const ACTION_DONE = {
+  approve: 'Trip approved.', cancel: 'Trip cancelled.', picked: 'Trip marked as picked.', loaded: 'Trip marked as loaded.',
+}
 
 export default function TripsPage() {
   const { t } = useTranslation()
@@ -32,7 +37,6 @@ export default function TripsPage() {
   const [truckId, setTruckId] = useState('')
   const [driverId, setDriverId] = useState('')
   const [notes, setNotes] = useState('')
-  const [message, setMessage] = useState('')
 
   const listQuery = useQuery({
     queryKey: ['trips-office', page, date, status, type],
@@ -73,29 +77,28 @@ export default function TripsPage() {
       driver_id: driverId ? Number(driverId) : null,
       notes: notes || null,
     }),
-    onSuccess: () => { setMessage('Trip updated.'); invalidate() },
+    onSuccess: () => { toast.success('Trip updated.'); invalidate() },
   })
 
   const actionMutation = useMutation({
     mutationFn: async (action: 'approve' | 'cancel' | 'picked' | 'loaded') =>
       (await api.post(`/api/v1/trips/${selectedId}/${action}`)).data.data,
-    onSuccess: (_data, action) => { setMessage(`Trip ${action} recorded.`); invalidate() },
+    onSuccess: (_data, action) => { toast.success(ACTION_DONE[action]); invalidate() },
   })
 
   const moveStopMutation = useMutation({
     mutationFn: async ({ stopId, toTripId }: { stopId: number; toTripId: number }) =>
       (await api.post(`/api/v1/trips/${selectedId}/stops/${stopId}/move`, { to_trip_id: toTripId })).data.data,
-    onSuccess: () => { setMessage('Stop moved.'); invalidate() },
+    onSuccess: () => { toast.success('Stop moved.'); invalidate() },
   })
 
   const moveJobMutation = useMutation({
     mutationFn: async ({ stopId, jobId, toTripId }: { stopId: number; jobId: number; toTripId: number }) =>
       (await api.post(`/api/v1/trips/${selectedId}/stops/${stopId}/move-job`, { job_id: jobId, to_trip_id: toTripId })).data.data,
-    onSuccess: () => { setMessage('Job moved.'); invalidate() },
+    onSuccess: () => { toast.success('Job moved.'); invalidate() },
   })
 
   const openTrip = (id: number) => {
-    setMessage('')
     updateMutation.reset()
     actionMutation.reset()
     moveStopMutation.reset()
@@ -169,7 +172,6 @@ export default function TripsPage() {
           onClose={() => setParams({}, { replace: true })}
         >
           <ErrorBox error={updateMutation.error ?? actionMutation.error ?? moveStopMutation.error ?? moveJobMutation.error} />
-          {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
           {detailQuery.isLoading ? <Loading /> : trip ? (
             <>
               <div className="grid gap-3 rounded-lg border border-slate-200 p-3 md:grid-cols-4">

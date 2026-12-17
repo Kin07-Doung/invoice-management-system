@@ -5,12 +5,15 @@ namespace App\Services\Upload;
 use App\Enums\ExcelLayout;
 use App\Enums\PaymentTerms;
 use App\Enums\UploadRowStatus;
+use App\Models\CustomColumn;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\ExcelMapping;
 use App\Models\Invoice;
 use App\Models\Product;
+use App\Services\CustomFields\CustomFieldService;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 /**
@@ -39,6 +42,9 @@ class RowValidationService
 
     private ExcelLayout $layout = ExcelLayout::LINE;
 
+    /** @var iterable<CustomColumn> invoice columns added by an admin */
+    private iterable $customColumns = [];
+
     public function setDateFormat(?string $format): static
     {
         $this->dateFormat = $format ?: null;
@@ -49,6 +55,14 @@ class RowValidationService
     public function setLayout(ExcelLayout $layout): static
     {
         $this->layout = $layout;
+
+        return $this;
+    }
+
+    /** @param iterable<CustomColumn> $columns */
+    public function setCustomColumns(iterable $columns): static
+    {
+        $this->customColumns = $columns;
 
         return $this;
     }
@@ -142,6 +156,18 @@ class RowValidationService
                 $errors[] = 'Payment terms must be COD or CREDIT.';
             } else {
                 $data['payment_terms'] = $terms;
+            }
+        }
+
+        $data['custom_fields'] = [];
+        foreach ($this->customColumns as $column) {
+            if ($str($column->key) === '') {
+                continue;
+            }
+            try {
+                $data['custom_fields'][$column->key] = app(CustomFieldService::class)->fromCell($column, $str($column->key), $this);
+            } catch (InvalidArgumentException $e) {
+                $errors[] = $e->getMessage();
             }
         }
 
@@ -256,7 +282,7 @@ class RowValidationService
     }
 
     /** Remove thousands separators, spaces and currency signs: "$4,072.00" → "4072.00". */
-    private static function cleanNumber(string $value): string
+    public static function cleanNumber(string $value): string
     {
         return preg_replace('/[\s,$៛]/u', '', $value) ?? $value;
     }
@@ -265,7 +291,7 @@ class RowValidationService
      * Parse a cell date to Y-m-d using the mapping format first, then common formats
      * (e.g. 2026-12-15, 15/12/2026, 15/Dec/2026, 15-Dec-2026) and Excel date serial numbers.
      */
-    private function parseDate(string $value): ?string
+    public function parseDate(string $value): ?string
     {
         $value = trim($value);
 

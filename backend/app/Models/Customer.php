@@ -16,7 +16,7 @@ class Customer extends Model
 
     protected $fillable = [
         'customer_code', 'name', 'phone', 'telegram_chat_id', 'payment_terms', 'credit_days', 'credit_limit',
-        'default_receiving_start', 'default_receiving_end', 'delivery_days', 'salesperson_id', 'active', 'created_by',
+        'default_receiving_start', 'default_receiving_end', 'delivery_days', 'salesperson_id', 'active', 'custom_fields', 'created_by',
     ];
 
     protected function casts(): array
@@ -27,6 +27,7 @@ class Customer extends Model
             'credit_limit' => 'decimal:2',
             'delivery_days' => 'array',
             'active' => 'boolean',
+            'custom_fields' => 'array',
         ];
     }
 

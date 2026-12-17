@@ -23,6 +23,7 @@ class InvoiceResource extends JsonResource
             'delivery_date' => $this->delivery_date instanceof \DateTimeInterface ? $this->delivery_date->format('Y-m-d') : $this->delivery_date,
             'due_date' => $this->due_date instanceof \DateTimeInterface ? $this->due_date->format('Y-m-d') : $this->due_date,
             'remarks' => $this->remarks,
+            'custom_fields' => (object) ($this->custom_fields ?? []),
             'batch_id' => $this->batch_id,
             'lines' => InvoiceLineResource::collection($this->whenLoaded('lines')),
             'jobs' => DeliveryJobResource::collection($this->whenLoaded('jobs')),

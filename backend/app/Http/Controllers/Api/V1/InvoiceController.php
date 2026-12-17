@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\CustomColumnTable;
 use App\Enums\InvoiceStatus;
 use App\Enums\JobStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\UpdateInvoiceCustomFieldsRequest;
 use App\Http\Resources\InvoiceResource;
 use App\Models\DeliveryJob;
 use App\Models\Invoice;
 use App\Models\Trip;
+use App\Services\CustomFields\CustomFieldService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +81,14 @@ class InvoiceController extends Controller
                 'statusHistory',
             ])
         )]);
+    }
+
+    /** Fill the columns added by an admin; the rest of an invoice comes from Excel and is not edited here. */
+    public function updateCustomFields(UpdateInvoiceCustomFieldsRequest $request, Invoice $invoice, CustomFieldService $customFields): JsonResponse
+    {
+        $invoice->update($customFields->apply(CustomColumnTable::INVOICES, $request->validated(), $invoice->custom_fields));
+
+        return response()->json(['data' => new InvoiceResource($invoice)]);
     }
 
     /** Cancel an invoice and its still-open jobs (permission: invoices.cancel). */

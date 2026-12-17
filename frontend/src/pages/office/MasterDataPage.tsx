@@ -2,6 +2,9 @@ import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
+import { toast } from '../../lib/toast'
+import { CustomFieldInput, ManageColumnsButton } from '../../components/CustomColumns'
+import { arrangeColumns, formatCustomValue, useCustomColumns, type CustomColumnTable } from '../../lib/customColumns'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
@@ -33,6 +36,8 @@ interface EntityConfig {
   managePermission: string
   columns: ColumnSpec[]
   fields: FieldSpec[]
+  /** Set when an admin can add columns to this list. */
+  customTable?: CustomColumnTable
   onRowClick?: (row: any) => void
 }
 
@@ -59,7 +64,7 @@ export default function MasterDataPage() {
 
   const configs: EntityConfig[] = useMemo(() => [
     {
-      key: 'products', label: 'Products', endpoint: '/api/v1/products', managePermission: 'master.manage',
+      key: 'products', label: 'Products', endpoint: '/api/v1/products', managePermission: 'master.manage', customTable: 'products',
       columns: [
         { key: 'item_code', label: 'Item code' },
         { key: 'name', label: 'Name' },
@@ -81,7 +86,7 @@ export default function MasterDataPage() {
       ],
     },
     {
-      key: 'customers', label: 'Customers', endpoint: '/api/v1/customers', managePermission: 'customers.manage',
+      key: 'customers', label: 'Customers', endpoint: '/api/v1/customers', managePermission: 'customers.manage', customTable: 'customers',
       onRowClick: (row) => setSelectedCustomerId(row.id),
       columns: [
         { key: 'customer_code', label: 'Code' },
@@ -226,12 +231,17 @@ function EntitySection({ config }: { config: EntityConfig }) {
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const canManage = can(config.managePermission)
+  const { columns: customColumns, layout, error: customError } = useCustomColumns(config.customTable)
+  const shownColumns = arrangeColumns(config.columns, customColumns, layout).filter((c) => !c.hidden)
+  const renderCell = (key: string, row: any) => {
+    const render = config.columns.find((c) => c.key === key)?.render
+    return render ? render(row) : dash(row[key])
+  }
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [form, setForm] = useState<Record<string, any>>(() => defaultForm(config.fields))
-  const [message, setMessage] = useState('')
 
   const listQuery = useQuery({
     queryKey: ['master', config.key, page, search],
@@ -241,13 +251,14 @@ function EntitySection({ config }: { config: EntityConfig }) {
   const saveMutation = useMutation({
     mutationFn: async () => {
       const payload = buildPayload(config.fields, form, editingId)
+      if (config.customTable) payload.custom_fields = form.custom_fields ?? {}
       const res = editingId === null
         ? await api.post(config.endpoint, payload)
         : await api.put(`${config.endpoint}/${editingId}`, payload)
       return res.data.data
     },
     onSuccess: () => {
-      setMessage(editingId === null ? `${config.label.slice(0, -1)} created.` : 'Changes saved.')
+      toast.success(`${config.label.slice(0, -1)} ${editingId === null ? 'created' : 'updated'}.`)
       setShowForm(false)
       setEditingId(null)
       setForm(defaultForm(config.fields))
@@ -258,14 +269,13 @@ function EntitySection({ config }: { config: EntityConfig }) {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => (await api.delete(`${config.endpoint}/${id}`)).data,
     onSuccess: () => {
-      setMessage('Deleted.')
+      toast.success(`${config.label.slice(0, -1)} deleted.`)
       void queryClient.invalidateQueries({ queryKey: ['master', config.key] })
     },
   })
 
   const openForm = (id: number | null, values: Record<string, any>) => {
     saveMutation.reset()
-    setMessage('')
     setEditingId(id)
     setForm(values)
     setShowForm(true)
@@ -282,6 +292,7 @@ function EntitySection({ config }: { config: EntityConfig }) {
       if (f.name === 'password' || f.name === 'email') next[f.name] = ''
       else if (row[f.name] !== undefined) next[f.name] = row[f.name]
     }
+    next.custom_fields = { ...row.custom_fields }
     openForm(row.id, next)
   }
 
@@ -294,12 +305,12 @@ function EntitySection({ config }: { config: EntityConfig }) {
 
   return (
     <>
-      <ErrorBox error={deleteMutation.error ?? listQuery.error} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
+      <ErrorBox error={deleteMutation.error ?? listQuery.error ?? customError} />
 
       {canManage && (
-        <div className="mb-4">
+        <div className="mb-4 flex flex-wrap gap-2">
           <button className={btnPrimary} onClick={() => openForm(null, defaultForm(config.fields))}>{`New ${config.label.replace(/s$/, '').toLowerCase()}`}</button>
+          {config.customTable && <ManageColumnsButton table={config.customTable} label={config.label} builtIn={config.columns} />}
         </div>
       )}
 
@@ -308,7 +319,10 @@ function EntitySection({ config }: { config: EntityConfig }) {
           <ErrorBox error={saveMutation.error} />
           <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {config.fields.map((f) => (
-              <FieldInput key={f.name} field={f} value={form[f.name]} onChange={(v) => setField(f.name, v)} />
+              <FieldInput key={f.name} field={layout.labels[f.name] ? { ...f, label: layout.labels[f.name] } : f} value={form[f.name]} onChange={(v) => setField(f.name, v)} />
+            ))}
+            {customColumns.map((c) => (
+              <CustomFieldInput key={c.key} column={c} value={form.custom_fields?.[c.key]} onChange={(v) => setField('custom_fields', { ...form.custom_fields, [c.key]: v })} />
             ))}
             <div className="flex items-end gap-2">
               <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
@@ -328,7 +342,7 @@ function EntitySection({ config }: { config: EntityConfig }) {
             <table className="w-full">
               <thead>
                 <tr>
-                  {config.columns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}
+                  {shownColumns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}
                   {canManage && <th className={thCls}>Actions</th>}
                 </tr>
               </thead>
@@ -339,8 +353,8 @@ function EntitySection({ config }: { config: EntityConfig }) {
                     onClick={() => config.onRowClick?.(row)}
                     className={`border-t border-slate-100 ${config.onRowClick ? 'cursor-pointer hover:bg-brand-50' : ''}`}
                   >
-                    {config.columns.map((c) => (
-                      <td key={c.key} className={tdCls}>{c.render ? c.render(row) : dash(row[c.key])}</td>
+                    {shownColumns.map((c) => (
+                      <td key={c.key} className={tdCls}>{c.custom ? formatCustomValue(c.custom, row.custom_fields) : renderCell(c.key, row)}</td>
                     ))}
                     {canManage && (
                       <td className={tdCls}>
@@ -357,7 +371,7 @@ function EntitySection({ config }: { config: EntityConfig }) {
                   </tr>
                 ))}
                 {(listQuery.data?.items ?? []).length === 0 && (
-                  <tr><td className={tdCls} colSpan={config.columns.length + (canManage ? 1 : 0)}><Empty text={`No ${config.label.toLowerCase()} found.`} /></td></tr>
+                  <tr><td className={tdCls} colSpan={shownColumns.length + (canManage ? 1 : 0)}><Empty text={`No ${config.label.toLowerCase()} found.`} /></td></tr>
                 )}
               </tbody>
             </table>
@@ -435,7 +449,6 @@ function CustomerAddresses({ customerId, zones, canManage, onClose }: { customer
   const [form, setForm] = useState<Record<string, any>>({
     branch_name: '', address_code: '', address_text: '', lat: '', lng: '', zone_id: '', receiving_start: '', receiving_end: '', is_default: false,
   })
-  const [message, setMessage] = useState('')
 
   const detailQuery = useQuery({
     queryKey: ['customer-detail', customerId],
@@ -467,7 +480,7 @@ function CustomerAddresses({ customerId, zones, canManage, onClose }: { customer
       return res.data.data
     },
     onSuccess: () => {
-      setMessage(editingId === null ? 'Branch/address added.' : 'Branch/address updated.')
+      toast.success(editingId === null ? 'Branch/address added.' : 'Branch/address updated.')
       reset()
       void queryClient.invalidateQueries({ queryKey: ['customer-detail', customerId] })
       void queryClient.invalidateQueries({ queryKey: ['master', 'customers'] })
@@ -477,7 +490,7 @@ function CustomerAddresses({ customerId, zones, canManage, onClose }: { customer
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => (await api.delete(`/api/v1/customers/${customerId}/addresses/${id}`)).data,
     onSuccess: () => {
-      setMessage('Branch/address deleted.')
+      toast.success('Branch/address deleted.')
       void queryClient.invalidateQueries({ queryKey: ['customer-detail', customerId] })
     },
   })
@@ -503,7 +516,6 @@ function CustomerAddresses({ customerId, zones, canManage, onClose }: { customer
       onClose={onClose}
     >
       <ErrorBox error={saveMutation.error ?? deleteMutation.error} />
-      {message && <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</div>}
 
       {detailQuery.isLoading ? <Loading /> : (
         <div className="space-y-2">
@@ -567,7 +579,8 @@ function ProductImport() {
       form.append('file', file as File)
       return (await api.post('/api/v1/products/import', form)).data.data as { created: number; updated: number; skipped?: number; errors: string[] }
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      toast.success(`Products imported: ${data.created} created, ${data.updated} updated${data.errors.length > 0 ? `, ${data.errors.length} row(s) skipped` : ''}.`)
       setFile(null)
       void queryClient.invalidateQueries()
     },
@@ -582,7 +595,7 @@ function ProductImport() {
           <input id="product-import-file" className={inputCls} type="file" accept=".xlsx,.xls"
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); importMutation.reset() }} />
           <p className="mt-1 text-xs text-slate-500">
-            Columns: Item Code, Name, Delivery Type (F/C/N), Unit, Carton Qty, Weight Kg, Volume, Active. Existing item codes are updated.
+            Columns: Item Code, Name, Delivery Type (F/C/N), Unit, Carton Qty, Weight Kg, Volume, Active, and any column you added. Existing item codes are updated.
           </p>
         </div>
         <button className={btnPrimary} disabled={!file || importMutation.isPending} onClick={() => importMutation.mutate()}>

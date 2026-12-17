@@ -1,14 +1,29 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, apiUrl, fetchList, fetchOne } from '../../lib/api'
+import { toast } from '../../lib/toast'
+import { CustomFieldInput, ManageColumnsButton } from '../../components/CustomColumns'
+import { arrangeColumns, formatCustomValue, useCustomColumns, type CustomColumn, type CustomValues } from '../../lib/customColumns'
 import { useAuth } from '../../context/AuthContext'
 import {
-  Badge, btnDanger, btnDangerSolid, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, money, num,
+  Badge, btnDanger, btnDangerSolid, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, money, num,
   PageHeader, Pagination, tdCls, thCls,
 } from '../../components/ui'
 
 const STATUSES = ['', 'UPLOADED', 'SCHEDULED', 'ON_TRIP', 'DELIVERED', 'PARTIAL', 'FAILED', 'INVOICE_RETURNED', 'PAID', 'CLOSED', 'CANCELLED']
+
+/** Columns the list has from the start; an admin can rename, hide and move them. */
+const COLUMNS: Array<{ key: string; label: string; nowrap?: boolean; render: (inv: any) => ReactNode }> = [
+  { key: 'invoice_no', label: 'Invoice', nowrap: true, render: (inv) => <><span className="font-medium text-slate-900">{inv.invoice_no}</span><div className="text-xs text-slate-400">Deliver {inv.delivery_date ?? '—'}</div></> },
+  { key: 'invoice_date', label: 'Date', nowrap: true, render: (inv) => inv.invoice_date },
+  { key: 'customer', label: 'Customer', render: (inv) => <>{inv.customer?.name ?? '—'}<div className="text-xs text-slate-400">{inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''}</div></> },
+  { key: 'zone', label: 'Zone', render: (inv) => inv.address?.zone?.name ?? '—' },
+  { key: 'amount', label: 'Amount', render: (inv) => money(inv.amount) },
+  { key: 'payment_terms', label: 'Terms', render: (inv) => inv.payment_terms ?? '—' },
+  { key: 'status', label: 'Status', render: (inv) => <Badge value={inv.status} /> },
+  { key: 'jobs', label: 'Jobs', render: (inv) => <span className="flex flex-wrap gap-1">{(inv.jobs ?? []).map((j: any) => <Badge key={j.id} value={j.delivery_type}>{j.delivery_type}</Badge>)}</span> },
+]
 
 export default function InvoicesPage() {
   const { t } = useTranslation()
@@ -26,6 +41,8 @@ export default function InvoicesPage() {
   const [askingCancel, setAskingCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
 
+  const { columns: customColumns, layout, error: customError } = useCustomColumns('invoices')
+  const shownColumns = arrangeColumns(COLUMNS, customColumns, layout).filter((c) => !c.hidden)
   const zonesQuery = useQuery({ queryKey: ['zones-for-invoices'], queryFn: () => fetchList<any>('/api/v1/zones', { per_page: 100 }) })
 
   const listQuery = useQuery({
@@ -47,6 +64,7 @@ export default function InvoicesPage() {
     mutationFn: async ({ id, reason }: { id: number; reason: string }) =>
       (await api.post(`/api/v1/invoices/${id}/cancel`, { reason: reason || undefined })).data.data,
     onSuccess: () => {
+      toast.success('Invoice cancelled.')
       setAskingCancel(false)
       void queryClient.invalidateQueries({ queryKey: ['invoices'] })
       void queryClient.invalidateQueries({ queryKey: ['invoice', selectedId] })
@@ -65,8 +83,8 @@ export default function InvoicesPage() {
 
   return (
     <div>
-      <PageHeader title={t('nav.invoices')} subtitle="Search invoices, inspect lines and delivery jobs, and cancel when still pre-delivery." />
-      <ErrorBox error={listQuery.error} />
+      <PageHeader title={t('nav.invoices')} subtitle="Search invoices, inspect lines and delivery jobs, and cancel when still pre-delivery." actions={<ManageColumnsButton table="invoices" label="Invoices" builtIn={COLUMNS} />} />
+      <ErrorBox error={listQuery.error ?? customError} />
 
       <Card className="mb-6 p-3">
         <div className="flex flex-wrap gap-2">
@@ -94,21 +112,17 @@ export default function InvoicesPage() {
         {listQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Date</th><th className={thCls}>Customer</th><th className={thCls}>Zone</th><th className={thCls}>Amount</th><th className={thCls}>Terms</th><th className={thCls}>Status</th><th className={thCls}>Jobs</th></tr></thead>
+              <thead><tr>{shownColumns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}</tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((inv: any) => (
                   <tr key={inv.id} onClick={() => openInvoice(inv.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === inv.id ? 'bg-brand-50' : ''}`}>
-                    <td className={`${tdCls} whitespace-nowrap`}><span className="font-medium text-slate-900">{inv.invoice_no}</span><div className="text-xs text-slate-400">Deliver {inv.delivery_date ?? '—'}</div></td>
-                    <td className={`${tdCls} whitespace-nowrap`}>{inv.invoice_date}</td>
-                    <td className={tdCls}>{inv.customer?.name ?? '—'}<div className="text-xs text-slate-400">{inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''}</div></td>
-                    <td className={tdCls}>{inv.address?.zone?.name ?? '—'}</td>
-                    <td className={tdCls}>{money(inv.amount)}</td>
-                    <td className={tdCls}>{inv.payment_terms ?? '—'}</td>
-                    <td className={tdCls}><Badge value={inv.status} /></td>
-                    <td className={tdCls}><span className="flex flex-wrap gap-1">{(inv.jobs ?? []).map((j: any) => <Badge key={j.id} value={j.delivery_type}>{j.delivery_type}</Badge>)}</span></td>
+                    {shownColumns.map((c) => {
+                      const builtIn = COLUMNS.find((column) => column.key === c.key)
+                      return <td key={c.key} className={`${tdCls} ${builtIn?.nowrap ? 'whitespace-nowrap' : ''}`}>{c.custom ? formatCustomValue(c.custom, inv.custom_fields) : builtIn?.render(inv)}</td>
+                    })}
                   </tr>
                 ))}
-                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={8}><Empty text="No invoices match these filters." /></td></tr>}
+                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={shownColumns.length}><Empty text="No invoices match these filters." /></td></tr>}
               </tbody>
             </table>
           </div>
@@ -145,6 +159,7 @@ export default function InvoicesPage() {
           )}
           {detailQuery.isLoading ? <Loading /> : invoice ? (
             <>
+              {customColumns.length > 0 && <InvoiceCustomFields key={invoice.id} invoice={invoice} columns={customColumns} />}
               <h3 className="font-semibold">Lines</h3>
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full">
@@ -198,6 +213,54 @@ export default function InvoicesPage() {
         </Modal>
       )}
     </div>
+  )
+}
+
+/** Values of the columns an admin added; users who manage uploads can change them here. */
+function InvoiceCustomFields({ invoice, columns }: { invoice: any; columns: CustomColumn[] }) {
+  const { can } = useAuth()
+  const queryClient = useQueryClient()
+  const [values, setValues] = useState<CustomValues | null>(null)
+
+  const saveMutation = useMutation({
+    mutationFn: async () => api.put(`/api/v1/invoices/${invoice.id}/custom-fields`, {
+      custom_fields: Object.fromEntries(columns.map((c) => [c.key, values?.[c.key] ?? null])),
+    }),
+    onSuccess: async () => {
+      toast.success(`Invoice ${invoice.invoice_no} updated.`)
+      void queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      await queryClient.invalidateQueries({ queryKey: ['invoice', invoice.id] })
+      setValues(null)
+    },
+  })
+
+  return (
+    <section className="mb-5 rounded-lg border border-slate-200 p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="font-semibold">More information</h3>
+        {values === null && can('uploads.manage') && (
+          <button type="button" className={btnSecondary} onClick={() => { saveMutation.reset(); setValues({ ...invoice.custom_fields }) }}>Edit</button>
+        )}
+      </div>
+      <ErrorBox error={saveMutation.error} />
+      {values === null ? (
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {columns.map((c) => (
+            <div key={c.key}><dt className="text-xs text-slate-500">{c.label}</dt><dd className="break-words">{formatCustomValue(c, invoice.custom_fields)}</dd></div>
+          ))}
+        </dl>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); saveMutation.mutate() }}>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {columns.map((c) => <CustomFieldInput key={c.key} column={c} value={values[c.key]} onChange={(v) => setValues({ ...values, [c.key]: v })} />)}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
+            <button type="button" className={btnSecondary} disabled={saveMutation.isPending} onClick={() => setValues(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </section>
   )
 }
 

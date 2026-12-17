@@ -23,6 +23,7 @@ class CustomerResource extends JsonResource
             'delivery_days' => $this->delivery_days ?? [],
             'salesperson_id' => $this->salesperson_id,
             'active' => (bool) $this->active,
+            'custom_fields' => (object) ($this->custom_fields ?? []),
             'addresses' => CustomerAddressResource::collection($this->whenLoaded('addresses')),
             'default_address' => new CustomerAddressResource($this->whenLoaded('defaultAddress')),
         ];

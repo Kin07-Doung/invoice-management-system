@@ -2,19 +2,26 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\CustomColumnTable;
 use App\Enums\DeliveryType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Imports\ProductRowsImport;
 use App\Models\Product;
+use App\Services\CustomFields\CustomFieldService;
+use App\Services\Upload\ColumnMatcher;
+use App\Services\Upload\RowValidationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ProductController extends Controller
 {
+    public function __construct(private readonly CustomFieldService $customFields) {}
+
     public function index(Request $request): JsonResponse
     {
         $q = Product::query()->orderBy('item_code');
@@ -37,7 +44,7 @@ class ProductController extends Controller
 
     public function store(StoreProductRequest $request): JsonResponse
     {
-        $product = Product::create($request->validated() + ['created_by' => $request->user()->id]);
+        $product = Product::create($this->customFields->apply(CustomColumnTable::PRODUCTS, $request->validated()) + ['created_by' => $request->user()->id]);
 
         return response()->json(['data' => new ProductResource($product)], 201);
     }
@@ -49,7 +56,7 @@ class ProductController extends Controller
 
     public function update(StoreProductRequest $request, Product $product): JsonResponse
     {
-        $product->update($request->validated());
+        $product->update($this->customFields->apply(CustomColumnTable::PRODUCTS, $request->validated(), $product->custom_fields));
 
         return response()->json(['data' => new ProductResource($product->fresh())]);
     }
@@ -64,6 +71,7 @@ class ProductController extends Controller
     /**
      * Bulk import products from Excel (headers: item_code, name, delivery_type, unit,
      * carton_qty, weight_kg, volume_carton_equiv — labels like "Item Code" also accepted).
+     * Columns added by an admin are read when a header has the same name.
      * Upserts by item_code; invalid rows are reported, not fatal.
      */
     public function import(Request $request): JsonResponse
@@ -100,11 +108,21 @@ class ProductController extends Controller
             }
         }
 
+        $customColumns = [];
+        $normalizedHeaders = array_map(ColumnMatcher::normalize(...), $headers);
+        foreach ($this->customFields->columns(CustomColumnTable::PRODUCTS) as $column) {
+            $idx = array_search(ColumnMatcher::normalize($column->label), $normalizedHeaders, true);
+            if ($idx !== false && ! in_array($idx, $columnFor, true)) {
+                $customColumns[$idx] = $column;
+            }
+        }
+        $cellReader = new RowValidationService;
+
         $created = 0;
         $updated = 0;
         $errors = [];
 
-        DB::transaction(function () use ($sheet, $columnFor, $request, &$created, &$updated, &$errors) {
+        DB::transaction(function () use ($sheet, $columnFor, $customColumns, $cellReader, $request, &$created, &$updated, &$errors) {
             foreach (array_slice($sheet, 1) as $i => $row) {
                 $line = $i + 2;
                 $get = fn ($f) => isset($columnFor[$f]) ? trim((string) ($row[$columnFor[$f]] ?? '')) : '';
@@ -126,6 +144,20 @@ class ProductController extends Controller
                     continue;
                 }
 
+                $customValues = [];
+                try {
+                    foreach ($customColumns as $idx => $column) {
+                        $cell = trim((string) ($row[$idx] ?? ''));
+                        if ($cell !== '') {
+                            $customValues[$column->key] = $this->customFields->fromCell($column, $cell, $cellReader);
+                        }
+                    }
+                } catch (InvalidArgumentException $e) {
+                    $errors[] = "Row {$line}: {$e->getMessage()}";
+
+                    continue;
+                }
+
                 $attributes = array_filter([
                     'name' => $name,
                     'delivery_type' => $type !== '' ? $type : null,
@@ -137,6 +169,9 @@ class ProductController extends Controller
                 ], fn ($v) => $v !== null);
 
                 $existing = Product::withTrashed()->where('item_code', $itemCode)->first();
+                if ($customValues !== []) {
+                    $attributes['custom_fields'] = [...($existing?->custom_fields ?? []), ...$customValues];
+                }
                 if ($existing) {
                     $existing->restore();
                     $existing->update($attributes);

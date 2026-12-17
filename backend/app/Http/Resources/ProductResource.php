@@ -20,6 +20,7 @@ class ProductResource extends JsonResource
             'weight_kg' => (float) $this->weight_kg,
             'volume_carton_equiv' => $this->volume_carton_equiv !== null ? (float) $this->volume_carton_equiv : null,
             'active' => (bool) $this->active,
+            'custom_fields' => (object) ($this->custom_fields ?? []),
         ];
     }
 }

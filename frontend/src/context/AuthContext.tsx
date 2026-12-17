@@ -1,10 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { markActivity, onSessionExpired, watchIdle } from '../lib/idleSession'
 import { api, ensureCsrf, setDriverToken } from '../lib/api'
 import type { ApiUser } from '../lib/types'
 
 interface AuthContextValue {
   user: ApiUser | null
   loading: boolean
+  /** True after an automatic logout, so the login page can explain why. */
+  sessionExpired: boolean
   login: (identifier: string, password: string) => Promise<void>
   logout: () => Promise<void>
   can: (permission: string | string[]) => boolean
@@ -15,6 +19,8 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ApiUser | null>(null)
   const [loading, setLoading] = useState(true)
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     let cancelled = false
@@ -25,11 +31,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true }
   }, [])
 
+  const expire = useCallback(() => {
+    setUser(null)
+    setSessionExpired(true)
+    queryClient.clear()
+  }, [queryClient])
+
+  useEffect(() => onSessionExpired(expire), [expire])
+
+  // Drivers are excluded: they must be able to keep working without signal.
+  const watched = user !== null && !(user.roles.length === 1 && user.roles[0] === 'driver')
+  useEffect(() => {
+    if (!watched) return
+    return watchIdle(() => {
+      void api.post('/api/v1/logout').catch(() => { /* the server has already ended the session */ })
+      expire()
+    })
+  }, [watched, expire])
+
   const login = useCallback(async (identifier: string, password: string) => {
     await ensureCsrf()
     const res = await api.post('/api/v1/login', { identifier, password })
+    markActivity()
+    setSessionExpired(false)
+    queryClient.clear()
     setUser(res.data.data)
-  }, [])
+  }, [queryClient])
 
   const logout = useCallback(async () => {
     try { await api.post('/api/v1/logout') } catch { /* already logged out */ }
@@ -47,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return list.some((p) => owned.includes(p))
   }, [user])
 
-  return <AuthContext.Provider value={{ user, loading, login, logout, can }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, loading, sessionExpired, login, logout, can }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth(): AuthContextValue {

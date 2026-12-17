@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { api, fetchList } from '../../lib/api'
+import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading,
@@ -16,7 +17,6 @@ export default function PlanningPage() {
   const [date, setDate] = useState(todayLocal())
   const [type, setType] = useState('')
   const [plannedTrips, setPlannedTrips] = useState<any[] | null>(null)
-  const [message, setMessage] = useState('')
 
   const tripsQuery = useQuery({
     queryKey: ['planning-trips', date],
@@ -35,7 +35,7 @@ export default function PlanningPage() {
     },
     onSuccess: (trips) => {
       setPlannedTrips(Array.isArray(trips) ? trips : [])
-      setMessage(`Planning complete for ${date}: ${(trips ?? []).length} trip(s) created/updated. Review them under Trips before approving.`)
+      toast.success(`Planning complete for ${date}: ${(trips ?? []).length} trip(s) created/updated. Review them under Trips before approving.`)
       void queryClient.invalidateQueries({ queryKey: ['planning-trips', date] })
       void queryClient.invalidateQueries({ queryKey: ['planning-unassigned', date] })
     },
@@ -51,7 +51,6 @@ export default function PlanningPage() {
         actions={<Link to="/app/trips" className={btnSecondary}>Open trips</Link>}
       />
       <ErrorBox error={planMutation.error ?? tripsQuery.error} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
 
       <Card className="mb-6 p-4">
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); setPlannedTrips(null); planMutation.mutate() }}>

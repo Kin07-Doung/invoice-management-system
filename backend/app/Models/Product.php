@@ -11,7 +11,7 @@ class Product extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['item_code', 'name', 'delivery_type', 'unit', 'carton_qty', 'weight_kg', 'volume_carton_equiv', 'active', 'created_by'];
+    protected $fillable = ['item_code', 'name', 'delivery_type', 'unit', 'carton_qty', 'weight_kg', 'volume_carton_equiv', 'active', 'custom_fields', 'created_by'];
 
     protected function casts(): array
     {
@@ -21,6 +21,7 @@ class Product extends Model
             'weight_kg' => 'decimal:3',
             'volume_carton_equiv' => 'decimal:3',
             'active' => 'boolean',
+            'custom_fields' => 'array',
         ];
     }
 

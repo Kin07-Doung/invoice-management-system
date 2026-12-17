@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, money, PageHeader, Pagination, tdCls, thCls, todayLocal } from '../../components/ui'
+import { toast } from '../../lib/toast'
 
 export default function HandoversPage() {
   const { t } = useTranslation()
@@ -11,7 +12,6 @@ export default function HandoversPage() {
   const [page, setPage] = useState(1)
   const [returnSearch, setReturnSearch] = useState('')
   const [returnPage, setReturnPage] = useState(1)
-  const [message, setMessage] = useState('')
 
   const tripsQuery = useQuery({
     queryKey: ['handovers', page, date],
@@ -32,7 +32,6 @@ export default function HandoversPage() {
     <div>
       <PageHeader title={t('nav.handovers')} subtitle="Reconcile driver cash and track signed invoice copies back to the office." />
       <ErrorBox error={tripsQuery.error ?? returnsQuery.error} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
 
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
@@ -53,7 +52,7 @@ export default function HandoversPage() {
                   <HandoverRow
                     key={trip.id}
                     trip={trip}
-                    onDone={(msg) => { setMessage(msg); invalidate() }}
+                    onDone={(msg) => { toast.success(msg); invalidate() }}
                   />
                 ))}
                 {(tripsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="No completed trips awaiting handover." /></td></tr>}
@@ -75,7 +74,7 @@ export default function HandoversPage() {
               <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Amount</th><th className={thCls}>Delivery date</th><th className={thCls}>Driver</th><th className={thCls}>Action</th></tr></thead>
               <tbody>
                 {(returnsQuery.data?.items ?? []).map((inv: any) => (
-                  <ReturnRow key={inv.id} invoice={inv} onDone={(msg) => { setMessage(msg); invalidate() }} />
+                  <ReturnRow key={inv.id} invoice={inv} onDone={(msg) => { toast.success(msg); invalidate() }} />
                 ))}
                 {(returnsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={6}><Empty text="All signed invoices have been returned. 🎉" /></td></tr>}
               </tbody>

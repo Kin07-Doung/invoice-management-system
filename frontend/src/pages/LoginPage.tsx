@@ -7,7 +7,7 @@ import { apiErrorMessage } from '../lib/api'
 import { btnPrimary, Card, inputCls, labelCls } from '../components/ui'
 
 export default function LoginPage() {
-  const { user, loading, login } = useAuth()
+  const { user, loading, sessionExpired, login } = useAuth()
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [identifier, setIdentifier] = useState('')
@@ -41,6 +41,9 @@ export default function LoginPage() {
           <p className="text-sm text-slate-500">{t('app.subtitle')}</p>
           <p className="mt-3 text-sm font-medium text-slate-700">{t('login.title')}</p>
         </div>
+        {sessionExpired && (
+          <p className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">{t('login.expired')}</p>
+        )}
         <form className="mt-6 space-y-4" onSubmit={onSubmit}>
           <div>
             <label className={labelCls} htmlFor="identifier">{t('login.identifier')}</label>

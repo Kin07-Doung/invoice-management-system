@@ -1,4 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
+import { idleSeconds, notifySessionExpired, setSessionTimeout } from './idleSession'
 
 const DRIVER_TOKEN_KEY = 'idms_driver_token'
 
@@ -37,6 +38,26 @@ export function getDriverToken(): string | null {
 export async function ensureCsrf(): Promise<void> {
   await api.get('/sanctum/csrf-cookie')
 }
+
+/** Tell the server how long the user has been idle, so background polling does not keep the login alive. */
+api.interceptors.request.use((config) => {
+  const idle = idleSeconds()
+  if (idle !== null) config.headers.set('X-Idle-Seconds', String(idle))
+  return config
+})
+
+api.interceptors.response.use(
+  (response) => {
+    const timeout = response.headers['x-session-timeout']
+    if (timeout) setSessionTimeout(Number(timeout))
+    return response
+  },
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401
+      && (error.response.data as { code?: string } | undefined)?.code === 'SESSION_EXPIRED') notifySessionExpired()
+    return Promise.reject(error)
+  },
+)
 
 /**
  * 419 = the XSRF cookie is missing or stale (new phone, expired session, a queued offline action

@@ -2,6 +2,7 @@
 
 namespace App\Services\Upload;
 
+use App\Enums\CustomColumnTable;
 use App\Enums\Role;
 use App\Enums\UploadBatchStatus;
 use App\Enums\UploadRowStatus;
@@ -11,6 +12,7 @@ use App\Models\ExcelMapping;
 use App\Models\UploadBatch;
 use App\Models\UploadRow;
 use App\Services\Alerts\AlertService;
+use App\Services\CustomFields\CustomFieldService;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -20,7 +22,10 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class ExcelParseService
 {
-    public function __construct(private readonly AlertService $alerts) {}
+    public function __construct(
+        private readonly AlertService $alerts,
+        private readonly CustomFieldService $customFields,
+    ) {}
 
     public function parse(UploadBatch $batch): void
     {
@@ -41,11 +46,13 @@ class ExcelParseService
             'column_matches' => null,
         ]);
 
+        $customColumns = $this->customFields->columns(CustomColumnTable::INVOICES);
         $validator = app(RowValidationService::class)
             ->setDateFormat($mapping->date_format)
-            ->setLayout($mapping->layout);
+            ->setLayout($mapping->layout)
+            ->setCustomColumns($customColumns);
 
-        $import = new InvoiceRowsImport($batch, $mapping, $validator);
+        $import = new InvoiceRowsImport($batch, $mapping, $validator, $customColumns->pluck('label', 'key')->all());
         $path = Storage::disk('local')->path($batch->storage_path);
         Excel::import(
             $import,

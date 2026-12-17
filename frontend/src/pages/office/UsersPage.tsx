@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import { Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
+import { toast } from '../../lib/toast'
 
 const ROLES = ['admin', 'sales', 'dispatcher', 'warehouse', 'driver', 'accounting', 'management']
 
@@ -15,7 +16,6 @@ export default function UsersPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [message, setMessage] = useState('')
   const [form, setForm] = useState<Record<string, any>>({
     name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'],
   })
@@ -48,7 +48,7 @@ export default function UsersPage() {
       return res.data.data
     },
     onSuccess: () => {
-      setMessage(editingId === null ? 'User created.' : 'User updated.')
+      toast.success(editingId === null ? 'User created.' : 'User updated.')
       reset()
       setShowForm(false)
       void queryClient.invalidateQueries({ queryKey: ['office-users'] })
@@ -58,14 +58,13 @@ export default function UsersPage() {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => (await api.delete(`/api/v1/users/${id}`)).data,
     onSuccess: () => {
-      setMessage('User deleted.')
+      toast.success('User deleted.')
       void queryClient.invalidateQueries({ queryKey: ['office-users'] })
     },
   })
 
   const openForm = () => {
     saveMutation.reset()
-    setMessage('')
     setShowForm(true)
   }
 
@@ -104,7 +103,6 @@ export default function UsersPage() {
         actions={<button className={btnPrimary} onClick={() => { reset(); openForm() }}>New user</button>}
       />
       <ErrorBox error={deleteMutation.error ?? listQuery.error} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
 
       {showForm && (
         <Modal title={editingId === null ? 'Create user' : 'Edit user'} closeOnBackdrop={false} onClose={closeForm}>

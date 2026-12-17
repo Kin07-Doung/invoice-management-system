@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
+import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
@@ -42,7 +43,7 @@ function ColumnMatches({ matches }: { matches: ColumnMatchInfo }) {
           <p className="mb-1 text-xs font-semibold uppercase text-leaf-700">Matched</p>
           <ul className="space-y-0.5">
             {matched.map(([field, header]) => (
-              <li key={field}><span className="font-medium">{FIELD_LABELS[field] ?? field}</span> ← <span className="text-slate-600">"{header}"</span></li>
+              <li key={field}><span className="font-medium">{FIELD_LABELS[field] ?? header}</span> ← <span className="text-slate-600">"{header}"</span></li>
             ))}
           </ul>
         </div>
@@ -74,7 +75,6 @@ export default function UploadsPage() {
   const [rowStatus, setRowStatus] = useState('')
   const [rowPage, setRowPage] = useState(1)
   const [mappingId, setMappingId] = useState('')
-  const [message, setMessage] = useState('')
 
   const batchesQuery = useQuery({
     queryKey: ['upload-batches', page, status, search],
@@ -112,7 +112,7 @@ export default function UploadsPage() {
     },
     onSuccess: (batch) => {
       openBatch(batch.id)
-      setMessage(`Uploaded "${batch.file_name}" — parsing started.`)
+      toast.success(`Uploaded "${batch.file_name}" — parsing started.`)
       void queryClient.invalidateQueries({ queryKey: ['upload-batches'] })
     },
   })
@@ -123,7 +123,7 @@ export default function UploadsPage() {
       return res.data.data
     },
     onSuccess: (data) => {
-      setMessage(`Import confirmed: ${data.invoices_created} invoice(s) created and queued for processing.`)
+      toast.success(`Import confirmed: ${data.invoices_created} invoice(s) created and queued for processing.`)
       void queryClient.invalidateQueries({ queryKey: ['upload-batches'] })
       void queryClient.invalidateQueries({ queryKey: ['upload-batch', selectedId] })
     },
@@ -132,7 +132,7 @@ export default function UploadsPage() {
   const cancelMutation = useMutation({
     mutationFn: async (id: number) => (await api.post(`/api/v1/upload-batches/${id}/cancel`)).data.data,
     onSuccess: () => {
-      setMessage('Batch cancelled.')
+      toast.success('Batch cancelled.')
       void queryClient.invalidateQueries({ queryKey: ['upload-batches'] })
       void queryClient.invalidateQueries({ queryKey: ['upload-batch', selectedId] })
     },
@@ -141,14 +141,13 @@ export default function UploadsPage() {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => (await api.delete(`/api/v1/upload-batches/${id}`)).data.data,
     onSuccess: (_data, id) => {
-      setMessage('Upload deleted.')
+      toast.success('Upload deleted.')
       if (selectedId === id) setSelectedId(null)
       void queryClient.invalidateQueries({ queryKey: ['upload-batches'] })
     },
   })
 
   const openBatch = (id: number) => {
-    setMessage('')
     uploadMutation.reset()
     confirmMutation.reset()
     cancelMutation.reset()
@@ -177,7 +176,6 @@ export default function UploadsPage() {
   const notices = (
     <>
       <ErrorBox error={actionError} />
-      {message && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
     </>
   )
 

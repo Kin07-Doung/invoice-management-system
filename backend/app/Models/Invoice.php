@@ -18,7 +18,7 @@ class Invoice extends Model
 
     protected $fillable = [
         'invoice_no', 'invoice_date', 'customer_id', 'customer_address_id', 'amount', 'payment_terms', 'batch_id',
-        'status', 'delivery_date', 'due_date', 'remarks', 'imported_at', 'created_by',
+        'status', 'delivery_date', 'due_date', 'remarks', 'custom_fields', 'imported_at', 'created_by',
     ];
 
     protected function casts(): array
@@ -29,6 +29,7 @@ class Invoice extends Model
             'due_date' => 'date:Y-m-d',
             'imported_at' => 'immutable_datetime',
             'amount' => 'decimal:2',
+            'custom_fields' => 'array',
             'status' => InvoiceStatus::class,
             'payment_terms' => PaymentTerms::class,
         ];
