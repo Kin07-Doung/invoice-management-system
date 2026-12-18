@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
-import { Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
+import { Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, Tabs, tdCls, thCls } from '../../components/ui'
 import { toast } from '../../lib/toast'
+import { RolePermissions } from '../../components/RolePermissions'
 
 const ROLES = ['admin', 'sales', 'dispatcher', 'warehouse', 'driver', 'accounting', 'management']
 
@@ -12,6 +13,7 @@ export default function UsersPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const queryClient = useQueryClient()
+  const [tab, setTab] = useState('users')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -100,8 +102,12 @@ export default function UsersPage() {
       <PageHeader
         title={t('nav.users')}
         subtitle="Office and driver login accounts with role-based permissions."
-        actions={<button className={btnPrimary} onClick={() => { reset(); openForm() }}>New user</button>}
+        actions={tab === 'users' && <button className={btnPrimary} onClick={() => { reset(); openForm() }}>New user</button>}
       />
+      {user?.roles.includes('admin') && (
+        <Tabs tabs={[{ key: 'users', label: 'Users' }, { key: 'permissions', label: 'Role permissions' }]} value={tab} onChange={setTab} />
+      )}
+      {tab === 'permissions' ? <RolePermissions /> : <>
       <ErrorBox error={deleteMutation.error ?? listQuery.error} />
 
       {showForm && (
@@ -171,6 +177,7 @@ export default function UsersPage() {
         )}
         <Pagination meta={listQuery.data?.meta} onPage={setPage} />
       </Card>
+      </>}
     </div>
   )
 }

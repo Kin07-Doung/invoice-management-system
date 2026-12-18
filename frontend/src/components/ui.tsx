@@ -178,7 +178,7 @@ export function StatCard({ label, value, sub, icon, tone = 'brand' }: { label: s
 /** Underlined tab bar for switching between sections of a page. */
 export function Tabs({ tabs, value, onChange }: { tabs: { key: string; label: ReactNode }[]; value: string; onChange: (key: string) => void }) {
   return (
-    <div className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
+    <div className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200" role="tablist">
       {tabs.map((tab) => {
         const active = tab.key === value
         return (

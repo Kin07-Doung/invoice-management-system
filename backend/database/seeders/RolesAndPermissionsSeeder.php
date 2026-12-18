@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Services\Auth\RolePermissionService;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission as SpatiePermission;
 use Spatie\Permission\Models\Role as SpatieRole;
@@ -39,8 +40,20 @@ class RolesAndPermissionsSeeder extends Seeder
         ],
     ];
 
+    /** @return list<string> */
+    public static function defaultPermissions(Role $role): array
+    {
+        $permissions = self::MATRIX[$role->value];
+
+        return $permissions === null
+            ? Permission::values()
+            : array_map(fn (Permission $p) => $p->value, $permissions);
+    }
+
+    /** Roles that an admin changed on the Role permissions screen keep their permissions. */
     public function run(): void
     {
+        $customized = app(RolePermissionService::class)->customizedRoles();
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         foreach (Permission::cases() as $permission) {
@@ -56,12 +69,9 @@ class RolesAndPermissionsSeeder extends Seeder
                 ['guard_name' => 'web'],
             );
 
-            $permissions = self::MATRIX[$role->value] ?? null;
-            $model->syncPermissions(
-                $permissions === null
-                    ? Permission::values()
-                    : array_map(fn (Permission $p) => $p->value, $permissions),
-            );
+            if ($model->wasRecentlyCreated || ! in_array($role->value, $customized, true)) {
+                $model->syncPermissions(self::defaultPermissions($role));
+            }
         }
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();

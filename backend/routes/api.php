@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\InvoiceReturnController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProofFileController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\RolePermissionController;
 use App\Http\Controllers\Api\V1\SettingController;
 use App\Http\Controllers\Api\V1\TripController;
 use App\Http\Controllers\Api\V1\TruckController;
@@ -215,6 +216,11 @@ Route::prefix('v1')->group(function () {
             Route::put('/users/{user}', [UserController::class, 'update']);
             Route::patch('/users/{user}', [UserController::class, 'update']);
             Route::delete('/users/{user}', [UserController::class, 'destroy']);
+        });
+
+        Route::middleware('role:admin')->group(function () {
+            Route::get('/role-permissions', [RolePermissionController::class, 'index']);
+            Route::put('/role-permissions', [RolePermissionController::class, 'update']);
         });
 
         Route::middleware('permission:alerts.view|driver.app')->group(function () {
