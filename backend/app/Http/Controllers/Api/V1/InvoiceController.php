@@ -27,8 +27,16 @@ class InvoiceController extends Controller
                 'customer.defaultAddress.zone',
                 'address.zone',
                 'jobs:id,invoice_id,delivery_type,scheduled_date,status,trip_stop_id,attempt_no',
-            ])
-            ->latest('id');
+            ]);
+
+        $this->applySort($q, $request, [
+            'invoice_no' => 'invoice_no',
+            'invoice_date' => 'invoice_date',
+            'delivery_date' => 'delivery_date',
+            'amount' => 'amount',
+            'payment_terms' => 'payment_terms',
+            'status' => 'status',
+        ]);
 
         if ($search = $request->query('search')) {
             $q->where(function ($w) use ($search) {

@@ -7,7 +7,7 @@ import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  Loading, Modal, money, num, PageHeader, Pagination, tdCls, thCls, todayLocal,
+  LoadMeter, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowSelectedCls, strongCls, subCls, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
 } from '../../components/ui'
 
 const TRIP_STATUSES = ['', 'PLANNED', 'APPROVED', 'LOADING', 'ON_ROAD', 'COMPLETED', 'CLOSED', 'CANCELLED']
@@ -118,7 +118,7 @@ export default function TripsPage() {
           <>
             <input type="date" className={inputCls} style={{ width: 170 }} value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} />
             <select className={inputCls} style={{ width: 150 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}>
-              <option value="">All lanes</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Normal</option>
+              <option value="">All lanes</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
             </select>
             <select className={inputCls} style={{ width: 170 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
               {TRIP_STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'All statuses' : s.replaceAll('_', ' ')}</option>)}
@@ -131,16 +131,16 @@ export default function TripsPage() {
         {listQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thCls}>Stops</th><th className={thCls}>Load vs capacity</th><th className={thCls}>Status</th></tr></thead>
+              <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Load vs capacity</th><th className={thCls}>Status</th></tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((tr: any) => (
-                  <tr key={tr.id} onClick={() => openTrip(tr.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === tr.id ? 'bg-brand-50' : ''}`}>
-                    <td className={tdCls}><span className="font-medium">{tr.trip_no}</span><div className="text-xs text-slate-400">{tr.trip_date}</div></td>
+                  <tr key={tr.id} onClick={() => openTrip(tr.id)} className={`${rowClickCls} ${selectedId === tr.id ? rowSelectedCls : ''}`}>
+                    <td className={tdCls}><span className={strongCls}>{tr.trip_no}</span><div className={subCls}>{tr.trip_date}</div></td>
                     <td className={tdCls}><Badge value={tr.delivery_type} /></td>
-                    <td className={tdCls}>{tr.truck?.plate_no ?? '—'}<div className="text-xs text-slate-400">{tr.truck?.truck_type}</div></td>
+                    <td className={tdCls}>{tr.truck?.plate_no ?? '—'}<div className={subCls}>{tr.truck?.truck_type}</div></td>
                     <td className={tdCls}>{tr.driver?.name ?? '—'}</td>
-                    <td className={tdCls}>{tr.stops_count ?? '—'}</td>
-                    <td className={tdCls}>{num(tr.planned_cartons)} / {num(tr.capacity_cartons)} ctn<div className="text-xs text-slate-400">{num(tr.planned_kg, 2)} / {num(tr.capacity_kg, 2)} kg</div></td>
+                    <td className={tdNumCls}>{tr.stops_count ?? '—'}</td>
+                    <td className={tdNumCls}><LoadMeter used={tr.planned_cartons} capacity={tr.capacity_cartons} label={`${num(tr.planned_cartons)} / ${num(tr.capacity_cartons)} ctn`} /><div className={subCls}>{num(tr.planned_kg, 2)} / {num(tr.capacity_kg, 2)} kg</div></td>
                     <td className={tdCls}><Badge value={tr.status} /></td>
                   </tr>
                 ))}

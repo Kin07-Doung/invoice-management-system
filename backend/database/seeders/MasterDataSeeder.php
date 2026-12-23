@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Sample master data (brief §11): 5 Phnom Penh zones, F/C/N products, 30 customers,
- * 6 trucks (2 per type), 6 drivers, demo users per role, holidays, settings, default Excel mapping.
+ * 12 trucks (7 Dry, 3 Frozen, 2 Chill) with 12 drivers of the matching type, demo users per role, holidays, settings, default Excel mapping.
  * Demo passwords are all "password" — local development only, change before production.
  */
 class MasterDataSeeder extends Seeder
@@ -183,16 +183,38 @@ class MasterDataSeeder extends Seeder
         }
     }
 
-    /** @return array<int, Driver> drivers keyed 1..6 */
+    /**
+     * Fleet: 7 Dry (NORMAL), 3 Frozen (FREEZER), 2 Chill (CHILL) trucks, one driver of the same type each.
+     *
+     * @return list<array{0: string, 1: TruckType, 2: int, 3: int, 4: int, 5: string}> plate, type, cartons, kg, max stops, driver name
+     */
+    private function fleet(): array
+    {
+        return [
+            ['2C-3001', TruckType::NORMAL, 1200, 8000, 20, 'Meas Sokha'],
+            ['2C-3002', TruckType::NORMAL, 1100, 7500, 20, 'Ly Chantha'],
+            ['2C-3003', TruckType::NORMAL, 1200, 8000, 20, 'Keo Sambath'],
+            ['2C-3004', TruckType::NORMAL, 1000, 7000, 20, 'Phan Vibol'],
+            ['2C-3005', TruckType::NORMAL, 1000, 7000, 20, 'Nhem Rithy'],
+            ['2C-3006', TruckType::NORMAL, 900, 6500, 18, 'Yim Sophal'],
+            ['2C-3007', TruckType::NORMAL, 900, 6500, 18, 'Chan Bunthoeun'],
+            ['2A-1001', TruckType::FREEZER, 500, 3000, 15, 'Sok Dara'],
+            ['2A-1002', TruckType::FREEZER, 450, 2800, 15, 'Heng Piseth'],
+            ['2A-1003', TruckType::FREEZER, 450, 2800, 15, 'Seng Kosal'],
+            ['2B-2001', TruckType::CHILL, 800, 6000, 18, 'Chea Vannak'],
+            ['2B-2002', TruckType::CHILL, 700, 5500, 18, 'Ouk Ratha'],
+        ];
+    }
+
+    /** @return array<string, Driver> drivers keyed by name */
     private function seedDrivers(): array
     {
-        $names = ['Sok Dara', 'Chea Vannak', 'Meas Sokha', 'Heng Piseth', 'Ouk Ratha', 'Ly Chantha'];
         $drivers = [];
 
-        foreach ($names as $i => $name) {
+        foreach ($this->fleet() as $i => [, $type, , , , $name]) {
             $user = User::updateOrCreate(['email' => 'driver'.($i + 1).'@ckb.local'], [
                 'name' => $name,
-                'phone' => '012 000 00'.($i + 1),
+                'phone' => '012 000 '.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT),
                 'password' => Hash::make('password'),
                 'active' => true,
             ]);
@@ -200,9 +222,10 @@ class MasterDataSeeder extends Seeder
                 $user->assignRole(Role::DRIVER->value);
             }
 
-            $drivers[$i + 1] = Driver::updateOrCreate(['user_id' => $user->id], [
+            $drivers[$name] = Driver::updateOrCreate(['user_id' => $user->id], [
                 'name' => $name,
                 'phone' => $user->phone,
+                'driver_type' => $type,
                 'telegram_chat_id' => null,
                 'active' => true,
                 'created_by' => $this->adminId ?? null,
@@ -212,25 +235,16 @@ class MasterDataSeeder extends Seeder
         return $drivers;
     }
 
-    /** @param array<int, Driver> $drivers */
+    /** @param array<string, Driver> $drivers */
     private function seedTrucks(array $drivers): void
     {
-        $trucks = [
-            ['2A-1001', TruckType::FREEZER, 500, 3000, 15, 1],
-            ['2A-1002', TruckType::FREEZER, 450, 2800, 15, 4],
-            ['2B-2001', TruckType::CHILL, 800, 6000, 18, 2],
-            ['2B-2002', TruckType::CHILL, 700, 5500, 18, 5],
-            ['2C-3001', TruckType::NORMAL, 1200, 8000, 20, 3],
-            ['2C-3002', TruckType::NORMAL, 1100, 7500, 20, 6],
-        ];
-
-        foreach ($trucks as [$plate, $type, $cartons, $kg, $maxStops, $driverKey]) {
+        foreach ($this->fleet() as [$plate, $type, $cartons, $kg, $maxStops, $driverName]) {
             Truck::updateOrCreate(['plate_no' => $plate], [
                 'truck_type' => $type,
                 'capacity_cartons' => $cartons,
                 'capacity_kg' => $kg,
                 'max_stops' => $maxStops,
-                'default_driver_id' => $drivers[$driverKey]->id,
+                'default_driver_id' => $drivers[$driverName]->id,
                 'active' => true,
                 'created_by' => $this->adminId ?? null,
             ]);

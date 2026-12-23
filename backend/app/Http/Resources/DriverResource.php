@@ -14,6 +14,8 @@ class DriverResource extends JsonResource
             'user_id' => $this->user_id,
             'name' => $this->name,
             'phone' => $this->phone,
+            'driver_type' => $this->driver_type?->value,
+            'driver_type_label' => $this->driver_type?->label(),
             'telegram_chat_id' => $this->telegram_chat_id,
             'active' => (bool) $this->active,
             'user' => new UserResource($this->whenLoaded('user')),

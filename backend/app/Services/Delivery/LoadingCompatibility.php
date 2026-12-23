@@ -12,7 +12,7 @@ use App\Services\Settings\SettingsRepository;
  *
  *   F only on FREEZER, FREEZER only carries F (absolute, not configurable)
  *   C only on CHILL
- *   N on NORMAL, or on CHILL when allow_normal_on_chill = true
+ *   N (Dry) on NORMAL (Dry), or on CHILL when allow_normal_on_chill = true
  */
 class LoadingCompatibility
 {
@@ -32,7 +32,7 @@ class LoadingCompatibility
     {
         if (! $this->canLoad($job, $truck)) {
             throw new BusinessRuleException(
-                __('idms.load_incompatible', ['type' => $job->label(), 'truck' => $truck->value]).($context ? " ({$context})" : ''),
+                __('idms.load_incompatible', ['type' => $job->label(), 'truck' => $truck->label()]).($context ? " ({$context})" : ''),
                 'LOAD_INCOMPATIBLE',
             );
         }

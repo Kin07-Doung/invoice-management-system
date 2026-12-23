@@ -5,9 +5,10 @@ import { Link } from 'react-router-dom'
 import { api, fetchList } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
+import { FleetCapacity } from '../../components/FleetCapacity'
 import {
   Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading,
-  num, PageHeader, tdCls, thCls, todayLocal,
+  num, PageHeader, rowCls, subCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
 } from '../../components/ui'
 
 export default function PlanningPage() {
@@ -38,6 +39,7 @@ export default function PlanningPage() {
       toast.success(`Planning complete for ${date}: ${(trips ?? []).length} trip(s) created/updated. Review them under Trips before approving.`)
       void queryClient.invalidateQueries({ queryKey: ['planning-trips', date] })
       void queryClient.invalidateQueries({ queryKey: ['planning-unassigned', date] })
+      void queryClient.invalidateQueries({ queryKey: ['fleet-summary', date] })
     },
   })
 
@@ -61,7 +63,7 @@ export default function PlanningPage() {
           <div>
             <label className={labelCls} htmlFor="plan-type">Temperature lane</label>
             <select id="plan-type" className={inputCls} style={{ width: 170 }} value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All (F + C + N)</option><option value="F">Frozen only</option><option value="C">Chill only</option><option value="N">Normal only</option>
+              <option value="">All (F + C + N)</option><option value="F">Frozen only</option><option value="C">Chill only</option><option value="N">Dry only</option>
             </select>
           </div>
           <button type="submit" className={btnPrimary} disabled={!can('planning.manage') || planMutation.isPending}>
@@ -69,24 +71,26 @@ export default function PlanningPage() {
           </button>
           {!can('planning.manage') && <span className="text-xs text-slate-500">Requires the planning permission.</span>}
         </form>
-        <p className="mt-2 text-xs text-slate-500">Rules: Freezer trucks carry Frozen only; Chill trucks carry Chill (Normal only when the setting allows); stops follow zone route order, receiving windows, then nearest-neighbour; max stops and truck capacity are enforced.</p>
+        <p className="mt-2 text-xs text-slate-500">Rules: Freezer trucks carry Frozen only; Chill trucks carry Chill (Dry only when the setting allows); each trip gets a driver of the same type (Dry / Frozen / Chill); stops follow zone route order, receiving windows, then nearest-neighbour; max stops and truck capacity are enforced.</p>
       </Card>
+
+      <FleetCapacity date={date} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Trips for {date}</h2>
+          <TableTitle>Trips for {date}</TableTitle>
           {tripsQuery.isLoading && !plannedTrips ? <Loading /> : (
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck / Driver</th><th className={thCls}>Stops</th><th className={thCls}>Load</th><th className={thCls}>Status</th></tr></thead>
+                <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck / Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Load</th><th className={thCls}>Status</th></tr></thead>
                 <tbody>
                   {trips.map((trip: any) => (
-                    <tr key={trip.id} className="border-t border-slate-100">
-                      <td className={tdCls}><Link className="font-medium text-brand-700 hover:underline" to={`/app/trips?trip=${trip.id}`}>{trip.trip_no}</Link><div className="text-xs text-slate-400">{trip.trip_date}</div></td>
+                    <tr key={trip.id} className={rowCls}>
+                      <td className={tdCls}><Link className="font-medium text-brand-700 hover:underline" to={`/app/trips?trip=${trip.id}`}>{trip.trip_no}</Link><div className={subCls}>{trip.trip_date}</div></td>
                       <td className={tdCls}><Badge value={trip.delivery_type} /></td>
-                      <td className={tdCls}>{trip.truck?.plate_no ?? '—'}<div className="text-xs text-slate-400">{trip.driver?.name ?? 'No driver'}</div></td>
-                      <td className={tdCls}>{trip.stops_count ?? trip.stops?.length ?? '—'}</td>
-                      <td className={tdCls}>{num(trip.planned_cartons)} ctn · {num(trip.planned_kg, 2)} kg</td>
+                      <td className={tdCls}>{trip.truck?.plate_no ?? '—'}<div className={subCls}>{trip.driver?.name ?? 'No driver'}</div></td>
+                      <td className={tdNumCls}>{trip.stops_count ?? trip.stops?.length ?? '—'}</td>
+                      <td className={tdNumCls}>{num(trip.planned_cartons)} ctn<div className={subCls}>{num(trip.planned_kg, 2)} kg</div></td>
                       <td className={tdCls}><Badge value={trip.status} /></td>
                     </tr>
                   ))}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
-import { Badge, btnSecondary, Card, Empty, ErrorBox, inputCls, Loading, PageHeader, Pagination, tdCls, thCls } from '../../components/ui'
+import { Badge, btnRow, Card, Empty, ErrorBox, inputCls, Loading, PageHeader, Pagination, rowCls, strongCls, subCls, tdActCls, tdCls, thActCls, thCls } from '../../components/ui'
 import { toast } from '../../lib/toast'
 
 export default function AlertsPage() {
@@ -48,18 +48,18 @@ export default function AlertsPage() {
         {query.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Type</th><th className={thCls}>Message</th><th className={thCls}>Recipient</th><th className={thCls}>Sent</th><th className={thCls}>Status</th><th className={thCls}>Action</th></tr></thead>
+              <thead><tr><th className={thCls}>Type</th><th className={thCls}>Message</th><th className={thCls}>Recipient</th><th className={thCls}>Sent</th><th className={thCls}>Status</th><th className={thActCls}><span className="sr-only">Action</span></th></tr></thead>
               <tbody>
                 {(query.data?.items ?? []).map((alert: any) => (
-                  <tr key={alert.id} className="border-t border-slate-100 align-top">
-                    <td className={tdCls}><span className="font-medium">{alert.type}</span></td>
-                    <td className={tdCls}>{alert.message}<div className="text-xs text-slate-400">{alert.entity_type ? `${alert.entity_type} #${alert.entity_id}` : ''} {alert.sent_via ? `· via ${alert.sent_via}` : ''}</div></td>
+                  <tr key={alert.id} className={`${rowCls} align-top`}>
+                    <td className={tdCls}><span className={strongCls}>{alert.type}</span></td>
+                    <td className={`${tdCls} min-w-64`}>{alert.message}<div className={subCls}>{alert.entity_type ? `${alert.entity_type} #${alert.entity_id}` : ''} {alert.sent_via ? `· via ${alert.sent_via}` : ''}</div></td>
                     <td className={tdCls}>{alert.recipient_role ?? (alert.recipient_user_id ? `User #${alert.recipient_user_id}` : '—')}</td>
-                    <td className={tdCls}>{alert.sent_at ? new Date(alert.sent_at).toLocaleString() : '—'}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{alert.sent_at ? new Date(alert.sent_at).toLocaleString() : '—'}</td>
                     <td className={tdCls}>{alert.resolved_at ? <Badge value="DONE">Resolved</Badge> : <Badge value="FAILED">Open</Badge>}</td>
-                    <td className={tdCls}>
+                    <td className={tdActCls}>
                       {!alert.resolved_at && (
-                        <button className={btnSecondary} disabled={resolveMutation.isPending} onClick={() => resolveMutation.mutate(alert.id)}>Resolve</button>
+                        <button className={btnRow} disabled={resolveMutation.isPending} onClick={() => resolveMutation.mutate(alert.id)}>Resolve</button>
                       )}
                     </td>
                   </tr>

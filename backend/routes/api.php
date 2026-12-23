@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\DriverTripController;
 use App\Http\Controllers\Api\V1\ExcelMappingController;
 use App\Http\Controllers\Api\V1\ExceptionsController;
+use App\Http\Controllers\Api\V1\FleetController;
 use App\Http\Controllers\Api\V1\HandoverController;
 use App\Http\Controllers\Api\V1\HolidayController;
 use App\Http\Controllers\Api\V1\InvoiceController;
@@ -153,6 +154,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:trips.view|planning.manage')->group(function () {
             Route::get('/trips', [TripController::class, 'index']);
             Route::get('/trips/{trip}', [TripController::class, 'show']);
+            Route::get('/fleet/summary', [FleetController::class, 'summary']);
         });
         Route::middleware('permission:planning.manage')->group(function () {
             Route::post('/trips/plan', [TripController::class, 'plan']);

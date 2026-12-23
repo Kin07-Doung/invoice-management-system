@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
-import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, tdCls, thCls } from '../../components/ui'
+import { btnPrimary, btnRow, btnRowDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, rowCls, strongCls, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls } from '../../components/ui'
 import { toast } from '../../lib/toast'
 
 const REQUIRED_FIELDS = ['invoice_no', 'invoice_date', 'customer_code', 'item_code', 'qty', 'amount']
@@ -73,11 +73,11 @@ export default function SettingsPage() {
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <TimeField label="Cut-off — Frozen" description={descriptions['cutoff_time.F']} value={values['cutoff_time.F']} onChange={(v) => set('cutoff_time.F', v)} />
               <TimeField label="Cut-off — Chill" description={descriptions['cutoff_time.C']} value={values['cutoff_time.C']} onChange={(v) => set('cutoff_time.C', v)} />
-              <TimeField label="Cut-off — Normal" description={descriptions['cutoff_time.N']} value={values['cutoff_time.N']} onChange={(v) => set('cutoff_time.N', v)} />
+              <TimeField label="Cut-off — Dry" description={descriptions['cutoff_time.N']} value={values['cutoff_time.N']} onChange={(v) => set('cutoff_time.N', v)} />
               <TimeField label="Unreturned invoice alert" description={descriptions.invoice_return_alert_time} value={values.invoice_return_alert_time} onChange={(v) => set('invoice_return_alert_time', v)} />
               <NumberField label="Default max stops per trip" description={descriptions.default_max_stops} value={values.default_max_stops} onChange={(v) => set('default_max_stops', v)} />
               <NumberField label="Failed-attempt alert threshold" description={descriptions.failed_attempt_alert_threshold} value={values.failed_attempt_alert_threshold} onChange={(v) => set('failed_attempt_alert_threshold', v)} />
-              <CheckboxField label="Allow Normal goods on Chill trucks" description={descriptions.allow_normal_on_chill} value={values.allow_normal_on_chill} onChange={(v) => set('allow_normal_on_chill', v)} />
+              <CheckboxField label="Allow Dry goods on Chill trucks" description={descriptions.allow_normal_on_chill} value={values.allow_normal_on_chill} onChange={(v) => set('allow_normal_on_chill', v)} />
               <CheckboxField label="Auto-run planning at each cut-off" description={descriptions.plan_auto_run} value={values.plan_auto_run} onChange={(v) => set('plan_auto_run', v)} />
               <div>
                 <span className={labelCls}>Working days</span>
@@ -323,19 +323,19 @@ function ExcelMappingsSection() {
       {listQuery.isLoading ? <Loading /> : (
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead><tr><th className={thCls}>Name</th><th className={thCls}>Layout</th><th className={thCls}>Header row</th><th className={thCls}>Default</th><th className={thCls}>Mapped fields</th><th className={thCls}>Actions</th></tr></thead>
+            <thead><tr><th className={thCls}>Name</th><th className={thCls}>Layout</th><th className={thNumCls}>Header row</th><th className={thCls}>Default</th><th className={thCls}>Mapped fields</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {(listQuery.data?.items ?? []).map((m: any) => (
-                <tr key={m.id} className="border-t border-slate-100">
-                  <td className={tdCls}>{m.name}</td>
+                <tr key={m.id} className={rowCls}>
+                  <td className={tdCls}><span className={strongCls}>{m.name}</span></td>
                   <td className={tdCls}>{m.layout}</td>
-                  <td className={tdCls}>{m.header_row}</td>
-                  <td className={tdCls}>{m.is_default ? 'Yes' : '—'}</td>
-                  <td className={tdCls}>{Object.keys(m.mapping ?? {}).join(', ')}</td>
-                  <td className={tdCls}>
-                    <span className="flex gap-1">
-                      <button className={btnSecondary} onClick={() => startEdit(m)}>Edit</button>
-                      <button className={btnDanger} disabled={deleteMutation.isPending} onClick={() => { if (window.confirm('Delete this mapping?')) deleteMutation.mutate(m.id) }}>Delete</button>
+                  <td className={tdNumCls}>{m.header_row}</td>
+                  <td className={tdCls}>{m.is_default ? <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200">Default</span> : <span className="text-slate-400">—</span>}</td>
+                  <td className={`${tdCls} max-w-md text-slate-500`}><span className="line-clamp-2" title={Object.keys(m.mapping ?? {}).join(', ')}>{Object.keys(m.mapping ?? {}).join(', ')}</span></td>
+                  <td className={tdActCls}>
+                    <span className="inline-flex gap-1">
+                      <button className={btnRow} onClick={() => startEdit(m)}>Edit</button>
+                      <button className={btnRowDanger} disabled={deleteMutation.isPending} onClick={() => { if (window.confirm('Delete this mapping?')) deleteMutation.mutate(m.id) }}>Delete</button>
                     </span>
                   </td>
                 </tr>

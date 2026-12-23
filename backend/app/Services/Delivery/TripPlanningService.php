@@ -9,6 +9,7 @@ use App\Enums\StopStatus;
 use App\Enums\TripStatus;
 use App\Models\CustomerAddress;
 use App\Models\DeliveryJob;
+use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\TripStop;
 use App\Models\Truck;
@@ -243,6 +244,39 @@ class TripPlanningService
         return $trucks;
     }
 
+    /**
+     * Driver for a new trip: the truck's default driver when their type matches the truck,
+     * otherwise a free active driver of the same type (Dry / Frozen / Chill), spare drivers first.
+     * A driver already on another trip that date is not picked. Null = dispatcher assigns.
+     */
+    private function pickDriver(Truck $truck, string $date): ?Driver
+    {
+        $busyDriverIds = Trip::query()
+            ->whereDate('trip_date', $date)
+            ->where('status', '!=', TripStatus::CANCELLED->value)
+            ->whereNotNull('driver_id')
+            ->pluck('driver_id')
+            ->all();
+
+        $default = $truck->defaultDriver;
+        if ($default !== null && $default->active && $default->canDrive($truck->truck_type)
+            && ! in_array($default->id, $busyDriverIds, true)) {
+            return $default;
+        }
+
+        $freeOfType = fn () => Driver::query()
+            ->where('active', true)
+            ->where('driver_type', $truck->truck_type->value)
+            ->whereNotIn('id', $busyDriverIds)
+            ->orderBy('id');
+
+        // Prefer spare drivers (not anyone's default), so other trucks keep their own driver.
+        return $freeOfType()
+            ->whereNotIn('id', Truck::query()->whereNotNull('default_driver_id')->select('default_driver_id'))
+            ->first()
+            ?? $freeOfType()->first();
+    }
+
     /** Whether the stop still fits the truck's trip currently being filled. */
     private function fits(Truck $truck, array $stop, ?Trip $currentTrip): bool
     {
@@ -275,7 +309,7 @@ class TripPlanningService
                 'trip_date' => $date,
                 'delivery_type' => $type,
                 'truck_id' => $truck->id,
-                'driver_id' => $truck->default_driver_id,
+                'driver_id' => $this->pickDriver($truck, $date)?->id,
                 'status' => TripStatus::PLANNED,
                 'planned_cartons' => 0,
                 'planned_kg' => 0,

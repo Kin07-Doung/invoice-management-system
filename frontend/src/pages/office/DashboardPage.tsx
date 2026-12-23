@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { Icon } from '../../components/Icon'
-import { Badge, btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, inputCls, Loading, money, PageHeader, StatCard, tdCls, thCls, todayLocal } from '../../components/ui'
+import { Badge, btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, inputCls, Loading, money, PageHeader, rowCls, StatCard, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 interface DashboardData {
   date: string
@@ -68,14 +68,14 @@ export default function DashboardPage() {
               <CardHeader title="Jobs by type & status" subtitle={`Delivery jobs scheduled for ${data.date}`} />
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead><tr><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thCls}>Count</th></tr></thead>
+                  <thead><tr><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thNumCls}>Count</th></tr></thead>
                   <tbody>
                     {Object.entries(data.jobs_by_type_status).flatMap(([type, byStatus]) =>
                       Object.entries(byStatus).map(([status, count]) => (
-                        <tr key={`${type}-${status}`} className="border-t border-slate-100">
+                        <tr key={`${type}-${status}`} className={rowCls}>
                           <td className={tdCls}><Badge value={type} /></td>
                           <td className={tdCls}><Badge value={status} /></td>
-                          <td className={tdCls}>{count}</td>
+                          <td className={tdNumCls}>{count}</td>
                         </tr>
                       )))}
                     {Object.keys(data.jobs_by_type_status).length === 0 && (
@@ -89,12 +89,12 @@ export default function DashboardPage() {
               <CardHeader title="Trip status" subtitle="Trips by stage for the selected date" actions={<Link to="/app/trips" className={btnSecondary}>View trips</Link>} />
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead><tr><th className={thCls}>Status</th><th className={thCls}>Trips</th></tr></thead>
+                  <thead><tr><th className={thCls}>Status</th><th className={thNumCls}>Trips</th></tr></thead>
                   <tbody>
                     {Object.entries(data.trips_by_status).map(([status, count]) => (
-                      <tr key={status} className="border-t border-slate-100">
+                      <tr key={status} className={rowCls}>
                         <td className={tdCls}><Badge value={status} /></td>
-                        <td className={tdCls}>{count}</td>
+                        <td className={tdNumCls}>{count}</td>
                       </tr>
                     ))}
                     {Object.keys(data.trips_by_status).length === 0 && (

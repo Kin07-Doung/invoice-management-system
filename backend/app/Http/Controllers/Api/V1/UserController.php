@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Role;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreUserRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +17,7 @@ class UserController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $q = User::query()->with('roles')->orderBy('name');
+        $q = User::query()->with(['roles', 'driver'])->orderBy('name');
 
         if ($search = $request->query('search')) {
             $q->where(fn ($w) => $w->whereLike('name', "%{$search}%")
@@ -24,6 +26,9 @@ class UserController extends Controller
         }
         if ($role = $request->query('role')) {
             $q->role($role);
+        }
+        if ($driverType = $request->query('driver_type')) {
+            $q->whereHas('driver', fn ($d) => $d->where('driver_type', $driverType));
         }
         if ($request->query('active') !== null) {
             $q->where('active', filter_var($request->query('active'), FILTER_VALIDATE_BOOLEAN));
@@ -37,31 +42,64 @@ class UserController extends Controller
     public function store(StoreUserRequest $request): JsonResponse
     {
         $user = DB::transaction(function () use ($request) {
-            $data = collect($request->validated())->except('roles')->all();
+            $data = collect($request->validated())->except(['roles', 'driver_type'])->all();
             $user = User::create($data);
             $user->syncRoles($request->input('roles', []));
+            $this->syncDriverRecord($request, $user);
 
             return $user;
         });
 
-        return response()->json(['data' => new UserResource($user->load('roles'))], 201);
+        return response()->json(['data' => new UserResource($user->load(['roles', 'driver']))], 201);
     }
 
     public function show(User $user): JsonResponse
     {
-        return response()->json(['data' => new UserResource($user->load('roles'))]);
+        return response()->json(['data' => new UserResource($user->load(['roles', 'driver']))]);
     }
 
     public function update(StoreUserRequest $request, User $user): JsonResponse
     {
-        $user->update(collect($request->validated())->except(['roles', 'password'])->all()
-            + ($request->filled('password') ? ['password' => $request->input('password')] : []));
+        DB::transaction(function () use ($request, $user) {
+            $user->update(collect($request->validated())->except(['roles', 'password', 'driver_type'])->all()
+                + ($request->filled('password') ? ['password' => $request->input('password')] : []));
 
-        if ($request->has('roles')) {
-            $user->syncRoles($request->input('roles', []));
+            if ($request->has('roles')) {
+                $user->syncRoles($request->input('roles', []));
+            }
+            $this->syncDriverRecord($request, $user);
+        });
+
+        return response()->json(['data' => new UserResource($user->fresh()->load(['roles', 'driver']))]);
+    }
+
+    /**
+     * A user with the driver role needs a driver record (trips are assigned to drivers):
+     * create it when missing and keep its name, phone and driver type in step with the user.
+     */
+    private function syncDriverRecord(Request $request, User $user): void
+    {
+        if (! $user->hasRole(Role::DRIVER->value)) {
+            return;
         }
 
-        return response()->json(['data' => new UserResource($user->fresh()->load('roles'))]);
+        $driver = Driver::withTrashed()->firstOrNew(['user_id' => $user->id]);
+        if ($driver->trashed()) {
+            $driver->restore();
+        }
+        $driver->fill([
+            'name' => $user->name,
+            'phone' => $user->phone,
+            'telegram_chat_id' => $user->telegram_chat_id,
+            'active' => $user->active ?? true,
+        ]);
+        if ($request->has('driver_type')) {
+            $driver->driver_type = $request->input('driver_type') ?: null;
+        }
+        if (! $driver->exists) {
+            $driver->created_by = $request->user()->id;
+        }
+        $driver->save();
     }
 
     public function destroy(Request $request, User $user): JsonResponse

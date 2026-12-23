@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { Badge, Modal, money, Pagination } from './ui'
+import { Badge, Modal, money, pageWindow, Pagination, SortHeader } from './ui'
 
 describe('ui helpers', () => {
   it('formats money in USD', () => {
@@ -20,6 +20,46 @@ describe('ui helpers', () => {
     fireEvent.click(screen.getByText('Next'))
     expect(onPage).toHaveBeenCalledWith(1)
     expect(onPage).toHaveBeenCalledWith(3)
+  })
+
+  it('shows the row range, jumps to first/last and changes rows per page', () => {
+    const onPage = vi.fn()
+    const onPerPage = vi.fn()
+    render(<Pagination meta={{ current_page: 2, last_page: 14, total: 340, per_page: 25, from: 26, to: 50 }} onPage={onPage} perPage={25} onPerPage={onPerPage} />)
+    expect(screen.getByText('26–50')).toBeTruthy()
+    expect(screen.getByText('340')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Last page'))
+    fireEvent.click(screen.getByLabelText('Page 3'))
+    expect(onPage).toHaveBeenCalledWith(14)
+    expect(onPage).toHaveBeenCalledWith(3)
+    fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '100' } })
+    expect(onPerPage).toHaveBeenCalledWith(100)
+  })
+})
+
+describe('pageWindow', () => {
+  it('lists every page when there are few', () => {
+    expect(pageWindow(2, 5)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('collapses distant pages into gaps', () => {
+    expect(pageWindow(1, 20)).toEqual([1, 2, 3, 4, 5, null, 20])
+    expect(pageWindow(10, 20)).toEqual([1, null, 9, 10, 11, null, 20])
+    expect(pageWindow(20, 20)).toEqual([1, null, 16, 17, 18, 19, 20])
+  })
+})
+
+describe('SortHeader', () => {
+  it('reports the sort state and asks to sort on click', () => {
+    const onSort = vi.fn()
+    const { rerender } = render(<table><thead><tr><SortHeader label="Amount" sortKey="amount" sort={null} onSort={onSort} /></tr></thead></table>)
+    const header = screen.getByRole('columnheader')
+    expect(header.getAttribute('aria-sort')).toBe('none')
+    fireEvent.click(screen.getByRole('button', { name: /Amount/ }))
+    expect(onSort).toHaveBeenCalledWith('amount')
+
+    rerender(<table><thead><tr><SortHeader label="Amount" sortKey="amount" sort={{ key: 'amount', dir: 'desc' }} onSort={onSort} /></tr></thead></table>)
+    expect(screen.getByRole('columnheader').getAttribute('aria-sort')).toBe('descending')
   })
 })
 

@@ -13,6 +13,7 @@ class TruckResource extends JsonResource
             'id' => $this->id,
             'plate_no' => $this->plate_no,
             'truck_type' => $this->truck_type?->value,
+            'truck_type_label' => $this->truck_type?->label(),
             'capacity_cartons' => (float) $this->capacity_cartons,
             'capacity_kg' => (float) $this->capacity_kg,
             'max_stops' => $this->max_stops !== null ? (int) $this->max_stops : null,

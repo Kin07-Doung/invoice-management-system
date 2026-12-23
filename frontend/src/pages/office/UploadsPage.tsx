@@ -6,7 +6,7 @@ import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  Loading, Modal, PageHeader, Pagination, tdCls, thCls,
+  btnRow, btnRowDanger, Loading, Modal, PageHeader, Pagination, rowCls, rowSelectedCls, strongCls, subCls, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls,
 } from '../../components/ui'
 
 const BATCH_STATUSES = ['', 'PARSING', 'VALIDATED', 'CONFIRMED', 'CANCELLED', 'FAILED']
@@ -216,20 +216,20 @@ export default function UploadsPage() {
         {batchesQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>File</th><th className={thCls}>Status</th><th className={thCls}>Rows (OK / Err / Dup / Hold)</th><th className={thCls}>Invoices created</th><th className={thCls}>Uploaded by</th><th className={thCls}>Actions</th></tr></thead>
+              <thead><tr><th className={thCls}>File</th><th className={thCls}>Status</th><th className={thCls}>Rows</th><th className={thNumCls}>Invoices created</th><th className={thCls}>Uploaded by</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {(batchesQuery.data?.items ?? []).map((b: any) => (
-                  <tr key={b.id} className={`border-t border-slate-100 ${selectedId === b.id ? 'bg-brand-50' : ''}`}>
-                    <td className={tdCls}>{b.file_name}<div className="text-xs text-slate-400">{new Date(b.created_at).toLocaleString()}</div></td>
+                  <tr key={b.id} className={`${rowCls} ${selectedId === b.id ? rowSelectedCls : ''}`}>
+                    <td className={tdCls}><span className={strongCls}>{b.file_name}</span><div className={subCls}>{new Date(b.created_at).toLocaleString()}</div></td>
                     <td className={tdCls}><Badge value={b.status} /></td>
-                    <td className={tdCls}>{b.total_rows} ({b.ok_rows} / {b.error_rows} / {b.duplicate_rows} / {b.hold_rows})</td>
-                    <td className={tdCls}>{b.invoices_created}</td>
+                    <td className={tdCls}><RowCounts batch={b} /></td>
+                    <td className={tdNumCls}>{b.invoices_created}</td>
                     <td className={tdCls}>{b.uploader?.name ?? b.uploaded_by ?? '—'}</td>
-                    <td className={tdCls}>
-                      <div className="flex gap-2">
-                        <button className={btnSecondary} onClick={() => openBatch(b.id)}>Review</button>
+                    <td className={tdActCls}>
+                      <div className="inline-flex gap-1">
+                        <button className={btnRow} onClick={() => openBatch(b.id)}>Review</button>
                         {b.status !== 'CONFIRMED' && (
-                          <button className={btnDanger} disabled={deleteMutation.isPending} onClick={() => deleteBatch(b)}>Delete</button>
+                          <button className={btnRowDanger} disabled={deleteMutation.isPending} onClick={() => deleteBatch(b)}>Delete</button>
                         )}
                       </div>
                     </td>
@@ -289,12 +289,12 @@ export default function UploadsPage() {
               {rowsQuery.isLoading ? <Loading /> : (
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full">
-                    <thead><tr><th className={thCls}>Row</th><th className={thCls}>Invoice</th><th className={thCls}>Status</th><th className={thCls}>Errors / mapped data</th></tr></thead>
+                    <thead><tr><th className={thNumCls}>Row</th><th className={thCls}>Invoice</th><th className={thCls}>Status</th><th className={thCls}>Errors / mapped data</th></tr></thead>
                     <tbody>
                       {(rowsQuery.data?.items ?? []).map((r: any) => (
-                        <tr key={r.id} className="border-t border-slate-100 align-top">
-                          <td className={tdCls}>{r.row_number}</td>
-                          <td className={tdCls}>{r.invoice_no ?? '—'}</td>
+                        <tr key={r.id} className={`${rowCls} align-top`}>
+                          <td className={`${tdNumCls} text-slate-500`}>{r.row_number}</td>
+                          <td className={`${tdCls} whitespace-nowrap`}><span className={strongCls}>{r.invoice_no ?? '—'}</span></td>
                           <td className={tdCls}><Badge value={r.status} /></td>
                           <td className={tdCls}>
                             {(r.error_messages ?? []).length > 0
@@ -313,6 +313,24 @@ export default function UploadsPage() {
           ) : <Empty text="Upload not found." />}
         </Modal>
       )}
+    </div>
+  )
+}
+
+/** "120 rows · 118 OK · 2 errors": problem counts only appear when they are not zero. */
+function RowCounts({ batch }: { batch: any }) {
+  const parts: Array<[number, string, string]> = [
+    [batch.ok_rows, 'OK', 'text-leaf-700'],
+    [batch.error_rows, batch.error_rows === 1 ? 'error' : 'errors', 'font-medium text-red-700'],
+    [batch.duplicate_rows, batch.duplicate_rows === 1 ? 'duplicate' : 'duplicates', 'text-amber-700'],
+    [batch.hold_rows, 'on hold', 'text-orange-700'],
+  ]
+  return (
+    <div className="whitespace-nowrap">
+      <span className="tabular-nums text-slate-900">{batch.total_rows ?? 0}</span> <span className="text-slate-500">rows</span>
+      <div className="mt-0.5 flex gap-2 text-xs leading-4 tabular-nums">
+        {parts.filter(([n], i) => i === 0 || Number(n) > 0).map(([n, label, cls]) => <span key={label} className={cls}>{n ?? 0} {label}</span>)}
+      </div>
     </div>
   )
 }

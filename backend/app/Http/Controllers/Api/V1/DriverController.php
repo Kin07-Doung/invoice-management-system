@@ -22,6 +22,9 @@ class DriverController extends Controller
             $q->where(fn ($w) => $w->whereLike('name', "%{$search}%")
                 ->orWhereLike('phone', "%{$search}%"));
         }
+        if ($type = $request->query('driver_type')) {
+            $q->where('driver_type', $type);
+        }
         if ($request->query('active') !== null) {
             $q->where('active', filter_var($request->query('active'), FILTER_VALIDATE_BOOLEAN));
         }
@@ -54,6 +57,7 @@ class DriverController extends Controller
                 'user_id' => $userId,
                 'name' => $data['name'] ?? '',
                 'phone' => $data['phone'] ?? null,
+                'driver_type' => $data['driver_type'] ?? null,
                 'telegram_chat_id' => $data['telegram_chat_id'] ?? null,
                 'active' => $data['active'] ?? true,
                 'created_by' => $request->user()->id,

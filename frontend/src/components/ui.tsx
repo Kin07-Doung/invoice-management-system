@@ -18,6 +18,11 @@ const STATUS_STYLES: Record<string, string> = {
   F: 'bg-sky-100 text-sky-800 ring-sky-300',
   C: 'bg-violet-100 text-violet-800 ring-violet-300',
   N: 'bg-slate-100 text-slate-700 ring-slate-300',
+  FREEZER: 'bg-sky-100 text-sky-800 ring-sky-300',
+  CHILL: 'bg-violet-100 text-violet-800 ring-violet-300',
+  NORMAL: 'bg-slate-100 text-slate-700 ring-slate-300',
+  IDLE: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
+  INACTIVE: 'bg-slate-200 text-slate-600 ring-slate-300',
   PENDING: 'bg-slate-100 text-slate-700 ring-slate-300',
   UPLOADED: 'bg-slate-100 text-slate-700 ring-slate-300',
   SCHEDULED: 'bg-blue-100 text-blue-800 ring-blue-300',
@@ -57,10 +62,19 @@ const DOT_STYLES: Record<string, string> = {
   indigo: 'bg-indigo-500', cyan: 'bg-cyan-500', leaf: 'bg-leaf-500', amber: 'bg-amber-500', red: 'bg-red-500', teal: 'bg-teal-500',
 }
 
+/** Truck / driver types. NORMAL is stored in the database but shown as "Dry". */
+export const TRUCK_TYPE_LABELS: Record<string, string> = { NORMAL: 'Dry', FREEZER: 'Frozen', CHILL: 'Chill' }
+/** In the order the fleet is listed: Dry, Frozen, Chill. */
+export const TRUCK_TYPE_OPTIONS = [
+  { value: 'NORMAL', label: 'Dry' },
+  { value: 'FREEZER', label: 'Frozen' },
+  { value: 'CHILL', label: 'Chill' },
+]
+
 export function Badge({ value, children }: { value: string; children?: ReactNode }) {
   const cls = STATUS_STYLES[value] ?? 'bg-slate-100 text-slate-700 ring-slate-300'
   const tone = /text-(\w+)-/.exec(cls)?.[1] ?? 'slate'
-  const label = value === 'F' ? 'Frozen' : value === 'C' ? 'Chill' : value === 'N' ? 'Normal' : value.replaceAll('_', ' ')
+  const label = value === 'F' ? 'Frozen' : value === 'C' ? 'Chill' : value === 'N' ? 'Dry' : (TRUCK_TYPE_LABELS[value] ?? value.replaceAll('_', ' '))
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${cls}`}>
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT_STYLES[tone] ?? 'bg-slate-400'}`} />
@@ -235,20 +249,90 @@ export function Empty({ text = 'No records found.' }: { text?: string }) {
   )
 }
 
-export function Pagination({ meta, onPage }: { meta?: PageMeta; onPage: (page: number) => void }) {
-  if (!meta || meta.last_page <= 1) return null
-  const pageBtn = 'inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40'
+/** Page numbers to show around the current page, with null for a "…" gap: 1 … 4 5 [6] 7 8 … 20 */
+export function pageWindow(current: number, last: number): (number | null)[] {
+  if (last <= 7) return Array.from({ length: last }, (_, i) => i + 1)
+  const start = Math.max(2, Math.min(current - 1, last - 4))
+  const end = Math.min(last - 1, Math.max(current + 1, 5))
+  const pages: (number | null)[] = [1]
+  if (start > 2) pages.push(null)
+  for (let p = start; p <= end; p++) pages.push(p)
+  if (end < last - 1) pages.push(null)
+  pages.push(last)
+  return pages
+}
+
+/**
+ * Footer for a server-paginated table: "Showing 26–50 of 340", rows-per-page (when onPerPage
+ * is given), and First / Prev / page numbers / Next / Last.
+ */
+export function Pagination({ meta, onPage, perPage, onPerPage, pageSizes = [10, 25, 50, 100] }: {
+  meta?: PageMeta
+  onPage: (page: number) => void
+  perPage?: number
+  onPerPage?: (size: number) => void
+  pageSizes?: readonly number[]
+}) {
+  if (!meta || meta.total === 0) return null
+  if (meta.last_page <= 1 && !onPerPage) return null
+  const pageBtn = 'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:pointer-events-none disabled:opacity-40'
+  const current = meta.current_page
+  const from = meta.from ?? (meta.per_page ? (current - 1) * meta.per_page + 1 : null)
+  const to = meta.to ?? (meta.per_page ? Math.min(current * meta.per_page, meta.total) : null)
+  const first = current <= 1
+  const last = current >= meta.last_page
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
-      <span>Page <span className="font-medium text-slate-700">{meta.current_page}</span> of {meta.last_page} · {meta.total} record(s)</span>
-      <div className="flex gap-2">
-        <button className={pageBtn} disabled={meta.current_page <= 1} onClick={() => onPage(meta.current_page - 1)}>
-          <Icon name="chevronLeft" className="h-4 w-4" />Prev
-        </button>
-        <button className={pageBtn} disabled={meta.current_page >= meta.last_page} onClick={() => onPage(meta.current_page + 1)}>
-          Next<Icon name="chevronRight" className="h-4 w-4" />
-        </button>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+      <div className="flex flex-wrap items-center gap-4">
+        <span>
+          {from !== null && to !== null
+            ? <>Showing <span className="font-medium text-slate-700">{from}–{to}</span> of <span className="font-medium text-slate-700">{meta.total.toLocaleString()}</span></>
+            : <>Page <span className="font-medium text-slate-700">{current}</span> of {meta.last_page} · {meta.total.toLocaleString()} record(s)</>}
+        </span>
+        {onPerPage && (
+          <label className="flex items-center gap-2">
+            Rows per page
+            <select
+              className="h-8 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-700 hover:border-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
+              value={perPage ?? meta.per_page}
+              onChange={(e) => onPerPage(Number(e.target.value))}
+            >
+              {pageSizes.map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+        )}
       </div>
+      {meta.last_page > 1 && (
+        <nav className="flex flex-wrap items-center gap-1" aria-label="Pagination">
+          <button className={pageBtn} disabled={first} onClick={() => onPage(1)} aria-label="First page" title="First page">
+            <Icon name="chevronsLeft" className="h-4 w-4" />
+          </button>
+          <button className={pageBtn} disabled={first} onClick={() => onPage(current - 1)}>
+            <Icon name="chevronLeft" className="h-4 w-4" />Prev
+          </button>
+          <span className="hidden items-center gap-1 sm:flex">
+            {pageWindow(current, meta.last_page).map((p, i) => p === null
+              ? <span key={`gap-${i}`} className="px-1 text-slate-400">…</span>
+              : (
+                <button
+                  key={p}
+                  className={p === current ? `${pageBtn} border-brand-600 bg-brand-600 text-white hover:bg-brand-600` : pageBtn}
+                  aria-current={p === current ? 'page' : undefined}
+                  aria-label={`Page ${p}`}
+                  onClick={() => p !== current && onPage(p)}
+                >
+                  {p}
+                </button>
+              ))}
+          </span>
+          <button className={pageBtn} disabled={last} onClick={() => onPage(current + 1)}>
+            Next<Icon name="chevronRight" className="h-4 w-4" />
+          </button>
+          <button className={pageBtn} disabled={last} onClick={() => onPage(meta.last_page)} aria-label="Last page" title="Last page">
+            <Icon name="chevronsRight" className="h-4 w-4" />
+          </button>
+        </nav>
+      )}
     </div>
   )
 }
@@ -262,5 +346,99 @@ export const btnDanger = `${btnBase} border border-red-200 bg-white text-red-700
 export const btnDangerSolid = `${btnBase} bg-red-600 text-white shadow-xs hover:bg-red-700 focus-visible:outline-red-600`
 export const btnSuccess = `${btnBase} bg-leaf-600 text-white shadow-xs hover:bg-leaf-700 focus-visible:outline-leaf-600`
 export const labelCls = 'mb-1.5 block text-xs font-medium text-slate-700'
-export const thCls = 'border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500'
-export const tdCls = 'px-4 py-3 text-sm text-slate-700'
+/* ── Tables ─────────────────────────────────────────────────────────────
+ * One look for every data table: quiet header, even row height, numbers
+ * right-aligned in tabular figures, a muted second line, compact row actions.
+ */
+export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-2 first:pl-5 last:pr-5 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-slate-500'
+export const tdCls = 'px-4 py-3 first:pl-5 last:pr-5 text-sm leading-5 text-slate-700 align-middle'
+/** Header / cell for amounts, quantities and counts: right-aligned, digits line up. */
+export const thNumCls = `${thCls} text-right`
+export const tdNumCls = `${tdCls} whitespace-nowrap text-right tabular-nums`
+/** Header / cell for the row-action column (Edit, Delete, …): right-aligned, never wraps. */
+export const thActCls = `${thCls} w-px text-right`
+export const tdActCls = `${tdCls} w-px whitespace-nowrap text-right`
+/** Row: thin divider; add rowClickCls when the whole row opens something. */
+export const rowCls = 'border-t border-slate-100'
+export const rowClickCls = `${rowCls} cursor-pointer hover:bg-brand-50/60`
+export const rowSelectedCls = 'bg-brand-50 hover:bg-brand-50'
+/** Muted second line under a cell's main value (date, code, address…). */
+export const subCls = 'mt-0.5 text-xs leading-4 text-slate-500'
+/** Primary value in a cell (invoice no, trip no, name). */
+export const strongCls = 'font-medium text-slate-900'
+
+/**
+ * Scroll area for a long table: scrolls both ways inside the card and keeps the
+ * header row visible. Put `className={stickyHeadCls}` on the table's <thead>.
+ */
+export const tableScrollCls = 'table-scroll max-h-[70vh] overflow-auto'
+/** Sticky header row; the inset shadow stands in for the bottom border, which does not stick. */
+export const stickyHeadCls = 'sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--color-slate-200)]'
+
+/**
+ * Header cell that sorts the table when clicked (ascending → descending → default order).
+ * Screen readers hear the current order through aria-sort.
+ */
+export function SortHeader({ label, sortKey, sort, onSort, numeric = false }: {
+  label: ReactNode
+  sortKey: string
+  sort: { key: string; dir: 'asc' | 'desc' } | null
+  onSort: (key: string) => void
+  numeric?: boolean
+}) {
+  const active = sort?.key === sortKey ? sort.dir : null
+  return (
+    <th className={numeric ? thNumCls : thCls} aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className={`group -mx-1 inline-flex items-center gap-1 rounded px-1 uppercase tracking-wider hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-600 ${numeric ? 'flex-row-reverse' : ''} ${active ? 'text-slate-900' : ''}`}
+        title={active === 'asc' ? 'Sorted ascending – click for descending' : active === 'desc' ? 'Sorted descending – click to clear' : 'Click to sort'}
+      >
+        {label}
+        <Icon
+          name={active === 'asc' ? 'chevronUp' : active === 'desc' ? 'chevronDown' : 'chevronsUpDown'}
+          className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-brand-600' : 'text-slate-300 group-hover:text-slate-500'}`}
+          strokeWidth={2.5}
+        />
+      </button>
+    </th>
+  )
+}
+
+const btnRowBase = 'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50'
+/** Small buttons for actions inside a table row. */
+export const btnRow = `${btnRowBase} border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-brand-600`
+export const btnRowPrimary = `${btnRowBase} bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600`
+export const btnRowDanger = `${btnRowBase} border border-transparent text-red-600 hover:border-red-200 hover:bg-red-50 focus-visible:outline-red-600`
+/** Compact input for editing inside a table row. */
+export const inputRowCls = 'h-8 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15'
+
+/** Thin fill bar for "used of capacity" in a table cell: green, amber from 85 %, red when over. */
+export function LoadMeter({ used, capacity, label }: { used: number | string | null | undefined; capacity: number | string | null | undefined; label?: string }) {
+  const u = Number(used ?? 0)
+  const c = Number(capacity ?? 0)
+  const pct = c > 0 ? Math.round((u / c) * 100) : null
+  const bar = pct === null ? 'bg-slate-300' : pct > 100 ? 'bg-red-500' : pct >= 85 ? 'bg-amber-500' : 'bg-leaf-500'
+  return (
+    <div className="ml-auto w-36" title={pct === null ? undefined : `${pct}% of capacity`}>
+      <div className="flex items-baseline justify-end gap-1.5">
+        {label && <span className="text-slate-700">{label}</span>}
+        {pct !== null && <span className={`text-xs ${pct > 100 ? 'font-medium text-red-700' : 'text-slate-500'}`}>{pct}%</span>}
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.min(pct ?? 0, 100)}%` }} />
+      </div>
+    </div>
+  )
+}
+
+/** Card section title above a table (same height and padding everywhere). */
+export function TableTitle({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+      <h2 className="text-base font-semibold text-slate-900">{children}</h2>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  )
+}

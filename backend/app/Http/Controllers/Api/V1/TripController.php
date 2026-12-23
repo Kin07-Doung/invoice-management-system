@@ -12,6 +12,7 @@ use App\Http\Requests\Api\V1\MoveJobRequest;
 use App\Http\Requests\Api\V1\PlanTripsRequest;
 use App\Http\Resources\TripResource;
 use App\Models\DeliveryJob;
+use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\TripStop;
 use App\Models\Truck;
@@ -106,6 +107,11 @@ class TripController extends Controller
             $this->compatibility->assertCanLoad($trip->delivery_type, $truck->truck_type, "trip {$trip->trip_no}");
             $this->assertCapacity($trip, $truck, 0, 0);
         }
+
+        $this->assertDriverMatchesTruck(
+            array_key_exists('driver_id', $data) ? $data['driver_id'] : $trip->driver_id,
+            ! empty($data['truck_id']) ? Truck::find($data['truck_id']) : $trip->truck,
+        );
 
         $trip->update($data);
 
@@ -387,6 +393,22 @@ class TripController extends Controller
     {
         if (! $trip->status->isEditable()) {
             throw new BusinessRuleException(__('idms.trip_not_editable'), 'TRIP_NOT_EDITABLE');
+        }
+    }
+
+    /** A typed driver (Dry / Frozen / Chill) may only drive a truck of the same type. */
+    private function assertDriverMatchesTruck(?int $driverId, ?Truck $truck): void
+    {
+        if ($driverId === null || $truck === null) {
+            return;
+        }
+        $driver = Driver::find($driverId);
+        if ($driver !== null && ! $driver->canDrive($truck->truck_type)) {
+            throw new BusinessRuleException(__('idms.driver_type_mismatch', [
+                'driver' => $driver->name,
+                'driver_type' => $driver->driver_type->label(),
+                'truck_type' => $truck->truck_type->label(),
+            ]), 'DRIVER_TYPE_MISMATCH');
         }
     }
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
-import { Badge, Card, ErrorBox, inputCls, Loading, num, PageHeader, StatCard, tdCls, thCls, todayLocal } from '../../components/ui'
+import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, rowCls, StatCard, subCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 interface ReportData {
   from: string
@@ -64,14 +64,14 @@ export default function ReportsPage() {
 
           <div className="mt-6 grid gap-6 xl:grid-cols-3">
             <Card>
-              <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Jobs by status</h2>
+              <TableTitle>Jobs by status</TableTitle>
               <table className="w-full">
-                <thead><tr><th className={thCls}>Status</th><th className={thCls}>Count</th></tr></thead>
+                <thead><tr><th className={thCls}>Status</th><th className={thNumCls}>Count</th></tr></thead>
                 <tbody>
                   {Object.entries(data.jobs_by_status).map(([status, count]) => (
-                    <tr key={status} className="border-t border-slate-100">
+                    <tr key={status} className={rowCls}>
                       <td className={tdCls}><Badge value={status} /></td>
-                      <td className={tdCls}>{count}</td>
+                      <td className={tdNumCls}>{count}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -79,34 +79,34 @@ export default function ReportsPage() {
             </Card>
 
             <Card>
-              <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Top returned products</h2>
+              <TableTitle>Top returned products</TableTitle>
               <table className="w-full">
-                <thead><tr><th className={thCls}>Product</th><th className={thCls}>Qty returned</th></tr></thead>
+                <thead><tr><th className={thCls}>Product</th><th className={thNumCls}>Qty returned</th></tr></thead>
                 <tbody>
                   {data.returns_by_product.map((r) => (
-                    <tr key={r.item_code} className="border-t border-slate-100">
-                      <td className={tdCls}>{r.name}<div className="text-xs text-slate-400">{r.item_code}</div></td>
-                      <td className={tdCls}>{num(r.qty, 2)}</td>
+                    <tr key={r.item_code} className={rowCls}>
+                      <td className={tdCls}>{r.name}<div className={subCls}>{r.item_code}</div></td>
+                      <td className={tdNumCls}>{num(r.qty, 2)}</td>
                     </tr>
                   ))}
-                  {data.returns_by_product.length === 0 && <tr><td className={tdCls} colSpan={2}>No returns in period.</td></tr>}
+                  {data.returns_by_product.length === 0 && <tr><td className={tdCls} colSpan={2}><Empty text="No returns in period." /></td></tr>}
                 </tbody>
               </table>
             </Card>
 
             <Card>
-              <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Driver performance</h2>
+              <TableTitle>Driver performance</TableTitle>
               <table className="w-full">
-                <thead><tr><th className={thCls}>Driver</th><th className={thCls}>Trips</th><th className={thCls}>Completed</th></tr></thead>
+                <thead><tr><th className={thCls}>Driver</th><th className={thNumCls}>Trips</th><th className={thNumCls}>Completed</th></tr></thead>
                 <tbody>
                   {data.driver_performance.map((d, i) => (
-                    <tr key={d.driver_id ?? `none-${i}`} className="border-t border-slate-100">
+                    <tr key={d.driver_id ?? `none-${i}`} className={rowCls}>
                       <td className={tdCls}>{d.driver_name ?? 'Unassigned'}</td>
-                      <td className={tdCls}>{d.trips}</td>
-                      <td className={tdCls}>{d.completed_trips}</td>
+                      <td className={tdNumCls}>{d.trips}</td>
+                      <td className={tdNumCls}>{d.completed_trips}</td>
                     </tr>
                   ))}
-                  {data.driver_performance.length === 0 && <tr><td className={tdCls} colSpan={3}>No trips in period.</td></tr>}
+                  {data.driver_performance.length === 0 && <tr><td className={tdCls} colSpan={3}><Empty text="No trips in period." /></td></tr>}
                 </tbody>
               </table>
             </Card>

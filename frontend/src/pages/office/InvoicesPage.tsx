@@ -1,35 +1,43 @@
 import { useState, type ReactNode } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, apiUrl, fetchList, fetchOne } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { CustomFieldInput, ManageColumnsButton } from '../../components/CustomColumns'
 import { arrangeColumns, formatCustomValue, useCustomColumns, type CustomColumn, type CustomValues } from '../../lib/customColumns'
 import { useAuth } from '../../context/AuthContext'
+import { useTableState } from '../../lib/tableState'
 import {
   Badge, btnDanger, btnDangerSolid, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, money, num,
-  PageHeader, Pagination, tdCls, thCls,
+  PageHeader, Pagination, rowCls, rowClickCls, rowSelectedCls, SortHeader, stickyHeadCls, strongCls, subCls, tableScrollCls, tdCls, tdNumCls, thCls, thNumCls,
 } from '../../components/ui'
 
 const STATUSES = ['', 'UPLOADED', 'SCHEDULED', 'ON_TRIP', 'DELIVERED', 'PARTIAL', 'FAILED', 'INVOICE_RETURNED', 'PAID', 'CLOSED', 'CANCELLED']
 
 /** Columns the list has from the start; an admin can rename, hide and move them. */
-const COLUMNS: Array<{ key: string; label: string; nowrap?: boolean; render: (inv: any) => ReactNode }> = [
-  { key: 'invoice_no', label: 'Invoice', nowrap: true, render: (inv) => <><span className="font-medium text-slate-900">{inv.invoice_no}</span><div className="text-xs text-slate-400">Deliver {inv.delivery_date ?? '—'}</div></> },
-  { key: 'invoice_date', label: 'Date', nowrap: true, render: (inv) => inv.invoice_date },
-  { key: 'customer', label: 'Customer', render: (inv) => <>{inv.customer?.name ?? '—'}<div className="text-xs text-slate-400">{inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''}</div></> },
+const COLUMNS: Array<{ key: string; label: string; nowrap?: boolean; numeric?: boolean; sortable?: boolean; render: (inv: any) => ReactNode }> = [
+  { key: 'invoice_no', label: 'Invoice', nowrap: true, sortable: true, render: (inv) => <><span className={strongCls}>{inv.invoice_no}</span><div className={subCls}>Deliver {inv.delivery_date ?? '—'}</div></> },
+  { key: 'invoice_date', label: 'Date', nowrap: true, sortable: true, render: (inv) => inv.invoice_date },
+  { key: 'customer', label: 'Customer', render: (inv) => {
+    const address = inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''
+    return <div className="min-w-48 max-w-72"><div className="truncate text-slate-900" title={inv.customer?.name}>{inv.customer?.name ?? '—'}</div>{address && <div className={`${subCls} truncate`} title={address}>{address}</div>}</div>
+  } },
   { key: 'zone', label: 'Zone', render: (inv) => inv.address?.zone?.name ?? '—' },
-  { key: 'amount', label: 'Amount', render: (inv) => money(inv.amount) },
-  { key: 'payment_terms', label: 'Terms', render: (inv) => inv.payment_terms ?? '—' },
-  { key: 'status', label: 'Status', render: (inv) => <Badge value={inv.status} /> },
-  { key: 'jobs', label: 'Jobs', render: (inv) => <span className="flex flex-wrap gap-1">{(inv.jobs ?? []).map((j: any) => <Badge key={j.id} value={j.delivery_type}>{j.delivery_type}</Badge>)}</span> },
+  { key: 'amount', label: 'Amount', numeric: true, sortable: true, render: (inv) => money(inv.amount) },
+  { key: 'payment_terms', label: 'Terms', sortable: true, render: (inv) => inv.payment_terms ?? '—' },
+  { key: 'status', label: 'Status', sortable: true, render: (inv) => <Badge value={inv.status} /> },
+  { key: 'jobs', label: 'Jobs', render: (inv) => <span className="flex flex-nowrap gap-1">{(inv.jobs ?? []).map((j: any) => <Badge key={j.id} value={j.delivery_type}>{j.delivery_type}</Badge>)}</span> },
 ]
+
+/** Amounts and number-type custom columns line up on the right. */
+const isNumeric = (c: { key: string; custom?: CustomColumn }) => c.custom ? c.custom.type === 'NUMBER' : Boolean(COLUMNS.find((column) => column.key === c.key)?.numeric)
 
 export default function InvoicesPage() {
   const { t } = useTranslation()
   const { can } = useAuth()
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(1)
+  const table = useTableState('invoices')
+  const { setPage } = table
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [terms, setTerms] = useState('')
@@ -46,12 +54,14 @@ export default function InvoicesPage() {
   const zonesQuery = useQuery({ queryKey: ['zones-for-invoices'], queryFn: () => fetchList<any>('/api/v1/zones', { per_page: 100 }) })
 
   const listQuery = useQuery({
-    queryKey: ['invoices', page, search, status, terms, type, zoneId, from, to],
+    queryKey: ['invoices', table.params, search, status, terms, type, zoneId, from, to],
     queryFn: () => fetchList<any>('/api/v1/invoices', {
-      page, search: search || undefined, status: status || undefined,
+      ...table.params, search: search || undefined, status: status || undefined,
       payment_terms: terms || undefined, delivery_type: type || undefined,
       zone_id: zoneId || undefined, date_from: from || undefined, date_to: to || undefined,
     }),
+    // Keep showing the current rows (dimmed) while the next page or sort loads, instead of a spinner.
+    placeholderData: keepPreviousData,
   })
 
   const detailQuery = useQuery({
@@ -96,7 +106,7 @@ export default function InvoicesPage() {
             <option value="">COD + Credit</option><option value="COD">COD</option><option value="CREDIT">Credit</option>
           </select>
           <select className={inputCls} style={{ width: 140 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}>
-            <option value="">All types</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Normal</option>
+            <option value="">All types</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
           </select>
           <select className={inputCls} style={{ width: 180 }} value={zoneId} onChange={(e) => { setZoneId(e.target.value); setPage(1) }}>
             <option value="">All zones</option>
@@ -110,15 +120,17 @@ export default function InvoicesPage() {
 
       <Card className="mb-6">
         {listQuery.isLoading ? <Loading /> : (
-          <div className="overflow-x-auto">
+          <div className={`${tableScrollCls} transition-opacity ${listQuery.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={listQuery.isFetching}>
             <table className="w-full">
-              <thead><tr>{shownColumns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}</tr></thead>
+              <thead className={stickyHeadCls}><tr>{shownColumns.map((c) => c.custom || !COLUMNS.find((column) => column.key === c.key)?.sortable
+                ? <th key={c.key} className={isNumeric(c) ? thNumCls : thCls}>{c.label}</th>
+                : <SortHeader key={c.key} label={c.label} sortKey={c.key} sort={table.sort} onSort={table.toggleSort} numeric={isNumeric(c)} />)}</tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((inv: any) => (
-                  <tr key={inv.id} onClick={() => openInvoice(inv.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-brand-50 ${selectedId === inv.id ? 'bg-brand-50' : ''}`}>
+                  <tr key={inv.id} onClick={() => openInvoice(inv.id)} className={`${rowClickCls} ${selectedId === inv.id ? rowSelectedCls : ''}`}>
                     {shownColumns.map((c) => {
                       const builtIn = COLUMNS.find((column) => column.key === c.key)
-                      return <td key={c.key} className={`${tdCls} ${builtIn?.nowrap ? 'whitespace-nowrap' : ''}`}>{c.custom ? formatCustomValue(c.custom, inv.custom_fields) : builtIn?.render(inv)}</td>
+                      return <td key={c.key} className={isNumeric(c) ? tdNumCls : `${tdCls} ${builtIn?.nowrap ? 'whitespace-nowrap' : ''}`}>{c.custom ? formatCustomValue(c.custom, inv.custom_fields) : builtIn?.render(inv)}</td>
                     })}
                   </tr>
                 ))}
@@ -127,7 +139,7 @@ export default function InvoicesPage() {
             </table>
           </div>
         )}
-        <Pagination meta={listQuery.data?.meta} onPage={setPage} />
+        <Pagination meta={listQuery.data?.meta} onPage={setPage} perPage={table.perPage} onPerPage={table.setPerPage} />
       </Card>
 
       {selectedId !== null && (
@@ -161,19 +173,19 @@ export default function InvoicesPage() {
             <>
               {customColumns.length > 0 && <InvoiceCustomFields key={invoice.id} invoice={invoice} columns={customColumns} />}
               <h3 className="font-semibold">Lines</h3>
-              <div className="mt-2 overflow-x-auto">
+              <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full">
-                  <thead><tr><th className={thCls}>#</th><th className={thCls}>Product</th><th className={thCls}>Type</th><th className={thCls}>Qty</th><th className={thCls}>Cartons</th><th className={thCls}>Kg</th><th className={thCls}>Amount</th></tr></thead>
+                  <thead><tr><th className={thNumCls}>#</th><th className={thCls}>Product</th><th className={thCls}>Type</th><th className={thNumCls}>Qty</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Kg</th><th className={thNumCls}>Amount</th></tr></thead>
                   <tbody>
                     {(invoice.lines ?? []).map((l: any) => (
-                      <tr key={l.id} className="border-t border-slate-100">
-                        <td className={tdCls}>{l.line_no}</td>
-                        <td className={tdCls}>{l.product?.name ?? '—'}<div className="text-xs text-slate-400">{l.product?.item_code} · unit {l.unit}</div></td>
+                      <tr key={l.id} className={rowCls}>
+                        <td className={`${tdNumCls} text-slate-500`}>{l.line_no}</td>
+                        <td className={tdCls}>{l.product?.name ?? '—'}<div className={subCls}>{l.product?.item_code} · unit {l.unit}</div></td>
                         <td className={tdCls}><Badge value={l.delivery_type} /></td>
-                        <td className={tdCls}>{num(l.qty, 2)}</td>
-                        <td className={tdCls}>{num(l.cartons)}</td>
-                        <td className={tdCls}>{num(l.weight_kg, 2)}</td>
-                        <td className={tdCls}>{money(l.amount)}</td>
+                        <td className={tdNumCls}>{num(l.qty, 2)}</td>
+                        <td className={tdNumCls}>{num(l.cartons)}</td>
+                        <td className={tdNumCls}>{num(l.weight_kg, 2)}</td>
+                        <td className={`${tdNumCls} font-medium text-slate-900`}>{money(l.amount)}</td>
                       </tr>
                     ))}
                   </tbody>

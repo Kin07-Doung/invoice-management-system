@@ -18,7 +18,7 @@ enum DeliveryType: string
         return match ($this) {
             self::FROZEN => 'Frozen',
             self::CHILL => 'Chill',
-            self::NORMAL => 'Normal',
+            self::NORMAL => 'Dry',
         };
     }
 

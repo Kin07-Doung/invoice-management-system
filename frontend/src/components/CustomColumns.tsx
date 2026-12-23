@@ -8,7 +8,7 @@ import {
 } from '../lib/customColumns'
 import { toast } from '../lib/toast'
 import { Icon } from './Icon'
-import { btnDanger, btnPrimary, btnSecondary, ErrorBox, inputCls, labelCls, Modal, tdCls, thCls } from './ui'
+import { btnPrimary, btnRow, btnRowDanger, btnSecondary, ErrorBox, inputCls, labelCls, Modal, rowCls, rowSelectedCls, strongCls, subCls, tdActCls, tdCls, thActCls, thCls } from './ui'
 
 /** Form input for one added column. Emits null when it is left empty. */
 export function CustomFieldInput({ column, value, onChange }: {
@@ -187,31 +187,31 @@ function ColumnManager({ table, label, builtIn, onClose }: {
         </div>
       </form>
 
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full">
-          <thead><tr><th className={thCls}>Order</th><th className={thCls}>Column</th><th className={thCls}>Type</th><th className={thCls}>Show in table</th><th className={thCls}>Actions</th></tr></thead>
+          <thead><tr><th className={thCls}>Order</th><th className={thCls}>Column</th><th className={thCls}>Type</th><th className={thCls}>Show in table</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {columns.map((column, index) => (
-              <tr key={column.key} className={`border-t border-slate-100 ${editing?.key === column.key ? 'bg-brand-50' : ''}`}>
+              <tr key={column.key} className={`${rowCls} ${editing?.key === column.key ? rowSelectedCls : ''}`}>
                 <td className={tdCls}>
                   <span className="flex gap-1">
                     <button type="button" className={iconBtn} disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move ${column.label} up`}><Icon name="chevronDown" className="h-4 w-4 rotate-180" /></button>
                     <button type="button" className={iconBtn} disabled={index === columns.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${column.label} down`}><Icon name="chevronDown" className="h-4 w-4" /></button>
                   </span>
                 </td>
-                <td className={tdCls}>{column.label}{column.label !== column.originalLabel && <div className="text-xs text-slate-400">Original: {column.originalLabel}</div>}</td>
+                <td className={tdCls}><span className={strongCls}>{column.label}</span>{column.label !== column.originalLabel && <div className={subCls}>Original: {column.originalLabel}</div>}</td>
                 <td className={tdCls}>
                   {column.custom ? COLUMN_TYPE_LABELS[column.custom.type] : <span className="text-slate-400">System column</span>}
-                  {(column.custom?.options.length ?? 0) > 0 && <div className="text-xs text-slate-400">{column.custom?.options.join(', ')}</div>}
+                  {(column.custom?.options.length ?? 0) > 0 && <div className={subCls}>{column.custom?.options.join(', ')}</div>}
                 </td>
                 <td className={tdCls}><input type="checkbox" checked={!column.hidden} onChange={() => toggle(column)} aria-label={`Show ${column.label} in the table`} /></td>
-                <td className={tdCls}>
-                  <span className="flex gap-1">
-                    <button type="button" className={btnSecondary} onClick={() => startEdit(column)}>Edit</button>
+                <td className={tdActCls}>
+                  <span className="inline-flex gap-1">
+                    <button type="button" className={btnRow} onClick={() => startEdit(column)}>Edit</button>
                     {column.custom && (
                       <button
                         type="button"
-                        className={btnDanger}
+                        className={btnRowDanger}
                         disabled={deleteMutation.isPending}
                         onClick={() => { if (window.confirm(`Delete the column "${column.label}"? Its data will no longer show in ${label}.`)) deleteMutation.mutate(column.custom as CustomColumn) }}
                       >Delete</button>

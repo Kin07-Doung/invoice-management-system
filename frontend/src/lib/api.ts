@@ -1,5 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { idleSeconds, notifySessionExpired, setSessionTimeout } from './idleSession'
+import type { PageMeta } from './types'
 
 const DRIVER_TOKEN_KEY = 'idms_driver_token'
 
@@ -89,7 +90,7 @@ export function apiErrorMessage(err: unknown): string {
 
 export interface ListResult<T> {
   items: T[]
-  meta?: { current_page: number; last_page: number; total: number }
+  meta?: PageMeta
 }
 
 export async function fetchList<T = any>(url: string, params: Record<string, unknown> = {}): Promise<ListResult<T>> {

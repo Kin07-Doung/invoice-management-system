@@ -7,9 +7,12 @@ import { CustomFieldInput, ManageColumnsButton } from '../../components/CustomCo
 import { arrangeColumns, formatCustomValue, useCustomColumns, type CustomColumnTable } from '../../lib/customColumns'
 import { useAuth } from '../../context/AuthContext'
 import {
-  Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  Loading, Modal, money, num, PageHeader, Pagination, Tabs, tdCls, thCls,
+  Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, TRUCK_TYPE_LABELS, TRUCK_TYPE_OPTIONS,
+  btnRow, btnRowDanger, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowCls, strongCls, Tabs, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls,
 } from '../../components/ui'
+
+/** Stable fallback so memos keyed on list data do not recompute every render while loading. */
+const NO_ITEMS: any[] = []
 
 type FieldType = 'text' | 'number' | 'select' | 'checkbox' | 'time' | 'date' | 'textarea' | 'days' | 'password'
 
@@ -26,6 +29,8 @@ interface FieldSpec {
 interface ColumnSpec {
   key: string
   label: string
+  /** Amounts and quantities: right-aligned so the digits line up. */
+  numeric?: boolean
   render?: (row: any) => ReactNode
 }
 
@@ -41,7 +46,7 @@ interface EntityConfig {
   onRowClick?: (row: any) => void
 }
 
-const yesNo = (v: any) => (v ? 'Yes' : 'No')
+const yesNo = (v: any) => (v ? <Badge value="DONE">Active</Badge> : <Badge value="CANCELLED">Inactive</Badge>)
 const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
 export default function MasterDataPage() {
@@ -59,8 +64,8 @@ export default function MasterDataPage() {
   })
 
   const zones = zonesQuery.data?.items ?? []
-  const drivers = driversQuery.data?.items ?? []
-  const users = usersQuery.data?.items ?? []
+  const drivers = driversQuery.data?.items ?? NO_ITEMS
+  const users = usersQuery.data?.items ?? NO_ITEMS
 
   const configs: EntityConfig[] = useMemo(() => [
     {
@@ -70,14 +75,14 @@ export default function MasterDataPage() {
         { key: 'name', label: 'Name' },
         { key: 'delivery_type', label: 'Type', render: (r) => <Badge value={r.delivery_type} /> },
         { key: 'unit', label: 'Unit', render: (r) => dash(r.unit) },
-        { key: 'carton_qty', label: 'Cartons / unit', render: (r) => num(r.carton_qty) },
-        { key: 'weight_kg', label: 'Kg / unit', render: (r) => num(r.weight_kg, 2) },
+        { key: 'carton_qty', label: 'Cartons / unit', numeric: true, render: (r) => num(r.carton_qty) },
+        { key: 'weight_kg', label: 'Kg / unit', numeric: true, render: (r) => num(r.weight_kg, 2) },
         { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
       ],
       fields: [
         { name: 'item_code', label: 'Item code', required: true },
         { name: 'name', label: 'Name', required: true },
-        { name: 'delivery_type', label: 'Delivery type', type: 'select', options: [{ value: 'F', label: 'Frozen (F)' }, { value: 'C', label: 'Chill (C)' }, { value: 'N', label: 'Normal (N)' }] },
+        { name: 'delivery_type', label: 'Delivery type', type: 'select', options: [{ value: 'F', label: 'Frozen (F)' }, { value: 'C', label: 'Chill (C)' }, { value: 'N', label: 'Dry (N)' }] },
         { name: 'unit', label: 'Unit' },
         { name: 'carton_qty', label: 'Cartons per unit', type: 'number', step: 'any' },
         { name: 'weight_kg', label: 'Weight (kg)', type: 'number', step: 'any' },
@@ -93,7 +98,7 @@ export default function MasterDataPage() {
         { key: 'name', label: 'Name' },
         { key: 'phone', label: 'Phone', render: (r) => dash(r.phone) },
         { key: 'payment_terms', label: 'Terms', render: (r) => dash(r.payment_terms) },
-        { key: 'credit_limit', label: 'Credit limit', render: (r) => money(r.credit_limit) },
+        { key: 'credit_limit', label: 'Credit limit', numeric: true, render: (r) => money(r.credit_limit) },
         { key: 'delivery_days', label: 'Delivery days', render: (r) => (r.delivery_days ?? []).join(', ') || '—' },
         { key: 'default_address', label: 'Default zone', render: (r) => r.default_address?.zone?.name ?? '—' },
         { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
@@ -117,7 +122,7 @@ export default function MasterDataPage() {
       key: 'zones', label: 'Zones', endpoint: '/api/v1/zones', managePermission: 'master.manage',
       columns: [
         { key: 'name', label: 'Zone' },
-        { key: 'route_order', label: 'Route order' },
+        { key: 'route_order', label: 'Route order', numeric: true },
         { key: 'notes', label: 'Notes', render: (r) => dash(r.notes) },
         { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
       ],
@@ -132,20 +137,20 @@ export default function MasterDataPage() {
       key: 'trucks', label: 'Trucks', endpoint: '/api/v1/trucks', managePermission: 'master.manage',
       columns: [
         { key: 'plate_no', label: 'Plate' },
-        { key: 'truck_type', label: 'Truck type' },
-        { key: 'capacity_cartons', label: 'Capacity (cartons)', render: (r) => num(r.capacity_cartons) },
-        { key: 'capacity_kg', label: 'Capacity (kg)', render: (r) => num(r.capacity_kg, 2) },
-        { key: 'max_stops', label: 'Max stops', render: (r) => dash(r.max_stops) },
+        { key: 'truck_type', label: 'Truck type', render: (r) => <Badge value={r.truck_type} /> },
+        { key: 'capacity_cartons', label: 'Capacity (cartons)', numeric: true, render: (r) => num(r.capacity_cartons) },
+        { key: 'capacity_kg', label: 'Capacity (kg)', numeric: true, render: (r) => num(r.capacity_kg, 2) },
+        { key: 'max_stops', label: 'Max stops', numeric: true, render: (r) => dash(r.max_stops) },
         { key: 'default_driver', label: 'Default driver', render: (r) => r.default_driver?.name ?? '—' },
         { key: 'active', label: 'Active', render: (r) => yesNo(r.active) },
       ],
       fields: [
         { name: 'plate_no', label: 'Plate no.', required: true },
-        { name: 'truck_type', label: 'Truck type', type: 'select', required: true, options: [{ value: 'FREEZER', label: 'Freezer' }, { value: 'CHILL', label: 'Chill' }, { value: 'NORMAL', label: 'Normal' }] },
+        { name: 'truck_type', label: 'Truck type', type: 'select', required: true, options: TRUCK_TYPE_OPTIONS },
         { name: 'capacity_cartons', label: 'Capacity (cartons)', type: 'number', step: 'any' },
         { name: 'capacity_kg', label: 'Capacity (kg)', type: 'number', step: 'any' },
         { name: 'max_stops', label: 'Max stops (blank = default)', type: 'number' },
-        { name: 'default_driver_id', label: 'Default driver', type: 'select', options: drivers.map((d: any) => ({ value: String(d.id), label: d.name })) },
+        { name: 'default_driver_id', label: 'Default driver (same type as the truck)', type: 'select', options: drivers.map((d: any) => ({ value: String(d.id), label: d.driver_type ? `${d.name} (${TRUCK_TYPE_LABELS[d.driver_type]})` : d.name })) },
         { name: 'active', label: 'Active', type: 'checkbox' },
       ],
     },
@@ -153,6 +158,7 @@ export default function MasterDataPage() {
       key: 'drivers', label: 'Drivers', endpoint: '/api/v1/drivers', managePermission: 'master.manage',
       columns: [
         { key: 'name', label: 'Name' },
+        { key: 'driver_type', label: 'Driver type', render: (r) => (r.driver_type ? <Badge value={r.driver_type} /> : 'Any') },
         { key: 'phone', label: 'Phone', render: (r) => dash(r.phone) },
         { key: 'telegram_chat_id', label: 'Telegram', render: (r) => dash(r.telegram_chat_id) },
         { key: 'user', label: 'Login', render: (r) => r.user?.email ?? (r.user_id ? `User #${r.user_id}` : 'No login') },
@@ -160,6 +166,7 @@ export default function MasterDataPage() {
       ],
       fields: [
         { name: 'name', label: 'Driver name', required: true },
+        { name: 'driver_type', label: 'Driver type (Dry / Frozen / Chill)', type: 'select', options: TRUCK_TYPE_OPTIONS },
         { name: 'phone', label: 'Phone (driver login)' },
         { name: 'telegram_chat_id', label: 'Telegram chat ID' },
         { name: 'user_id', label: 'Link existing user', type: 'select', options: users.map((u: any) => ({ value: String(u.id), label: `${u.name} (${u.email})` })) },
@@ -237,6 +244,8 @@ function EntitySection({ config }: { config: EntityConfig }) {
     const render = config.columns.find((c) => c.key === key)?.render
     return render ? render(row) : dash(row[key])
   }
+  const isNumeric = (c: { key: string; custom?: { type: string } }) =>
+    c.custom ? c.custom.type === 'NUMBER' : Boolean(config.columns.find((spec) => spec.key === c.key)?.numeric)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -342,8 +351,8 @@ function EntitySection({ config }: { config: EntityConfig }) {
             <table className="w-full">
               <thead>
                 <tr>
-                  {shownColumns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}
-                  {canManage && <th className={thCls}>Actions</th>}
+                  {shownColumns.map((c) => <th key={c.key} className={isNumeric(c) ? thNumCls : thCls}>{c.label}</th>)}
+                  {canManage && <th className={thActCls}><span className="sr-only">Actions</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -351,17 +360,18 @@ function EntitySection({ config }: { config: EntityConfig }) {
                   <tr
                     key={row.id}
                     onClick={() => config.onRowClick?.(row)}
-                    className={`border-t border-slate-100 ${config.onRowClick ? 'cursor-pointer hover:bg-brand-50' : ''}`}
+                    className={config.onRowClick ? rowClickCls : rowCls}
                   >
-                    {shownColumns.map((c) => (
-                      <td key={c.key} className={tdCls}>{c.custom ? formatCustomValue(c.custom, row.custom_fields) : renderCell(c.key, row)}</td>
-                    ))}
+                    {shownColumns.map((c, i) => {
+                      const value = c.custom ? formatCustomValue(c.custom, row.custom_fields) : renderCell(c.key, row)
+                      return <td key={c.key} className={isNumeric(c) ? tdNumCls : tdCls}>{i === 0 ? <span className={strongCls}>{value}</span> : value}</td>
+                    })}
                     {canManage && (
-                      <td className={tdCls}>
-                        <span className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                          <button className={btnSecondary} onClick={() => startEdit(row)}>Edit</button>
+                      <td className={tdActCls}>
+                        <span className="inline-flex gap-1" onClick={(e) => e.stopPropagation()}>
+                          <button className={btnRow} onClick={() => startEdit(row)}>Edit</button>
                           <button
-                            className={btnDanger}
+                            className={btnRowDanger}
                             disabled={deleteMutation.isPending}
                             onClick={() => { if (window.confirm('Delete this record?')) deleteMutation.mutate(row.id) }}
                           >Delete</button>

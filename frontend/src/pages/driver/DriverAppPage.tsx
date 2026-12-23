@@ -7,6 +7,9 @@ import { BrandLogo, BrandTile } from '../../components/Brand'
 import SignaturePad from '../../components/SignaturePad'
 import { Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, money, num } from '../../components/ui'
 
+/** Stable fallback so the trip-selection effect does not re-run every render while loading. */
+const NO_TRIPS: any[] = []
+
 interface GeoPoint { lat: number; lng: number }
 
 function getPosition(): Promise<GeoPoint | null> {
@@ -111,7 +114,7 @@ export default function DriverAppPage() {
     }
   }, [token, queryClient])
 
-  const trips = tripsQuery.data?.items ?? []
+  const trips = tripsQuery.data?.items ?? NO_TRIPS
   useEffect(() => {
     if (selectedTripId === null && trips.length > 0) setSelectedTripId(trips[0].id)
     if (selectedTripId !== null && trips.length > 0 && !trips.some((tr: any) => tr.id === selectedTripId)) {

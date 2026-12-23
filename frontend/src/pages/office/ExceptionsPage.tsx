@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchList } from '../../lib/api'
-import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, Tabs, tdCls, thCls } from '../../components/ui'
+import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, rowCls, strongCls, subCls, Tabs, tdCls, tdNumCls, thCls, thNumCls } from '../../components/ui'
 
 const REASONS = ['', 'MELTED', 'WARM', 'DAMAGED', 'WRONG_ITEM', 'REFUSED', 'OTHER']
 
@@ -50,7 +50,7 @@ export default function ExceptionsPage() {
               <option value="">All exceptions</option><option value="RESCHEDULED">Failed → rescheduled</option><option value="FAILED">FAILED</option><option value="PARTIAL">PARTIAL</option>
             </select>
             <select className={inputCls} style={{ width: 140 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}>
-              <option value="">All types</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Normal</option>
+              <option value="">All types</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
             </select>
           </div>
         ) : (
@@ -64,18 +64,18 @@ export default function ExceptionsPage() {
         {active.isLoading ? <Loading /> : tab === 'jobs' ? (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thCls}>Scheduled</th><th className={thCls}>Attempt</th><th className={thCls}>Result / reason</th><th className={thCls}>Trip / driver</th></tr></thead>
+              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thCls}>Scheduled</th><th className={thNumCls}>Attempt</th><th className={thCls}>Result / reason</th><th className={thCls}>Trip / driver</th></tr></thead>
               <tbody>
                 {(jobsQuery.data?.items ?? []).map((job: any) => (
-                  <tr key={job.id} className="border-t border-slate-100">
-                    <td className={tdCls}>{job.invoice?.invoice_no ?? '—'}</td>
-                    <td className={tdCls}>{job.invoice?.customer?.name ?? '—'}<div className="text-xs text-slate-400">{job.invoice?.address?.zone?.name ?? ''}</div></td>
+                  <tr key={job.id} className={rowCls}>
+                    <td className={tdCls}><span className={strongCls}>{job.invoice?.invoice_no ?? '—'}</span></td>
+                    <td className={tdCls}>{job.invoice?.customer?.name ?? '—'}<div className={subCls}>{job.invoice?.address?.zone?.name ?? ''}</div></td>
                     <td className={tdCls}><Badge value={job.delivery_type} /></td>
                     <td className={tdCls}><Badge value={job.status} /></td>
-                    <td className={tdCls}>{job.scheduled_date}</td>
-                    <td className={tdCls}>{job.attempt_no}</td>
-                    <td className={tdCls}>{job.result?.result ?? '—'}{(job.proof?.failure_reason ?? job.result?.failure_reason) ? <div className="text-xs text-red-700">{job.proof?.failure_reason ?? job.result?.failure_reason}</div> : null}{job.result?.return_reason ? <div className="text-xs text-slate-500">Return: {job.result.return_reason}</div> : null}</td>
-                    <td className={tdCls}>{job.trip?.trip_no ?? '—'}<div className="text-xs text-slate-400">{job.trip?.driver?.name ?? ''}</div></td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{job.scheduled_date}</td>
+                    <td className={tdNumCls}>{job.attempt_no}</td>
+                    <td className={tdCls}>{job.result?.result ?? '—'}{(job.proof?.failure_reason ?? job.result?.failure_reason) ? <div className="mt-0.5 text-xs leading-4 text-red-700">{job.proof?.failure_reason ?? job.result?.failure_reason}</div> : null}{job.result?.return_reason ? <div className={subCls}>Return: {job.result.return_reason}</div> : null}</td>
+                    <td className={tdCls}>{job.trip?.trip_no ?? '—'}<div className={subCls}>{job.trip?.driver?.name ?? ''}</div></td>
                   </tr>
                 ))}
                 {(jobsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={8}><Empty text="No failed or partial jobs." /></td></tr>}
@@ -85,17 +85,17 @@ export default function ExceptionsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Product</th><th className={thCls}>Qty</th><th className={thCls}>Reason</th><th className={thCls}>Credit note</th><th className={thCls}>Recorded</th></tr></thead>
+              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Product</th><th className={thNumCls}>Qty</th><th className={thCls}>Reason</th><th className={thCls}>Credit note</th><th className={thCls}>Recorded</th></tr></thead>
               <tbody>
                 {(returnsQuery.data?.items ?? []).map((r: any) => (
-                  <tr key={r.id} className="border-t border-slate-100">
-                    <td className={tdCls}>{r.invoice_no ?? '—'}</td>
+                  <tr key={r.id} className={rowCls}>
+                    <td className={tdCls}><span className={strongCls}>{r.invoice_no ?? '—'}</span></td>
                     <td className={tdCls}>{r.customer_name ?? '—'}</td>
-                    <td className={tdCls}>{r.product_name ?? '—'}<div className="text-xs text-slate-400">{r.item_code}</div></td>
-                    <td className={tdCls}>{num(r.qty, 2)}</td>
+                    <td className={tdCls}>{r.product_name ?? '—'}<div className={subCls}>{r.item_code}</div></td>
+                    <td className={tdNumCls}>{num(r.qty, 2)}</td>
                     <td className={tdCls}>{['MELTED', 'WARM'].includes(r.reason) ? <span className="font-medium text-red-700">{r.reason}</span> : r.reason}</td>
                     <td className={tdCls}>{r.credit_note_no ?? '—'}</td>
-                    <td className={tdCls}>{r.created_at ? new Date(r.created_at).toLocaleString() : '—'}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{r.created_at ? new Date(r.created_at).toLocaleString() : '—'}</td>
                   </tr>
                 ))}
                 {(returnsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="No product returns recorded." /></td></tr>}

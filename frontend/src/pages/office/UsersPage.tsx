@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
-import { Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, Tabs, tdCls, thCls } from '../../components/ui'
+import { Badge, btnPrimary, btnRow, btnRowDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, rowCls, strongCls, subCls, Tabs, tdActCls, tdCls, thActCls, thCls, TRUCK_TYPE_LABELS, TRUCK_TYPE_OPTIONS } from '../../components/ui'
 import { toast } from '../../lib/toast'
 import { RolePermissions } from '../../components/RolePermissions'
 
@@ -16,20 +16,21 @@ export default function UsersPage() {
   const [tab, setTab] = useState('users')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
+  const [driverType, setDriverType] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [form, setForm] = useState<Record<string, any>>({
-    name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'],
+    name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '',
   })
 
   const listQuery = useQuery({
-    queryKey: ['office-users', page, search],
-    queryFn: () => fetchList<any>('/api/v1/users', { page, search: search || undefined }),
+    queryKey: ['office-users', page, search, driverType],
+    queryFn: () => fetchList<any>('/api/v1/users', { page, search: search || undefined, driver_type: driverType || undefined }),
   })
 
   const reset = () => {
     setEditingId(null)
-    setForm({ name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'] })
+    setForm({ name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '' })
   }
 
   const saveMutation = useMutation({
@@ -43,6 +44,7 @@ export default function UsersPage() {
         active: Boolean(form.active),
         roles: form.roles,
       }
+      if ((form.roles ?? []).includes('driver')) payload.driver_type = form.driver_type || null
       if (form.password) payload.password = form.password
       const res = editingId === null
         ? await api.post('/api/v1/users', payload)
@@ -54,6 +56,7 @@ export default function UsersPage() {
       reset()
       setShowForm(false)
       void queryClient.invalidateQueries({ queryKey: ['office-users'] })
+      void queryClient.invalidateQueries({ queryKey: ['md-drivers'] })
     },
   })
 
@@ -80,7 +83,7 @@ export default function UsersPage() {
     setForm({
       name: u.name ?? '', email: u.email ?? '', phone: u.phone ?? '', password: '',
       locale: u.locale ?? 'en', telegram_chat_id: u.telegram_chat_id ?? '',
-      active: Boolean(u.active), roles: Array.isArray(u.roles) ? u.roles : [],
+      active: Boolean(u.active), roles: Array.isArray(u.roles) ? u.roles : [], driver_type: u.driver_type ?? '',
     })
     openForm()
   }
@@ -136,6 +139,16 @@ export default function UsersPage() {
               </div>
               <p className="mt-1 text-xs text-slate-400">Admin has full access. Driver accounts are used by the driver PWA (/driver).</p>
             </div>
+            {(form.roles ?? []).includes('driver') && (
+              <div>
+                <label className={labelCls} htmlFor="user-driver-type">Driver type *</label>
+                <select id="user-driver-type" className={inputCls} required value={form.driver_type ?? ''} onChange={(e) => set('driver_type', e.target.value)}>
+                  <option value="">— Select Dry / Frozen / Chill —</option>
+                  {TRUCK_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+                <p className="mt-1 text-xs text-slate-400">Which cars this driver drives. Trips only go to drivers of the same type.</p>
+              </div>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={Boolean(form.active)} onChange={(e) => set('active', e.target.checked)} /> Active
             </label>
@@ -148,29 +161,36 @@ export default function UsersPage() {
       )}
 
       <Card>
-        <div className="border-b border-slate-100 p-3">
+        <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
           <input className={inputCls} style={{ width: 260 }} placeholder="Search name, email or phone" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
+          <select className={inputCls} style={{ width: 200 }} aria-label="Driver type" value={driverType} onChange={(e) => { setDriverType(e.target.value); setPage(1) }}>
+            <option value="">All users</option>
+            {TRUCK_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label} drivers</option>)}
+          </select>
         </div>
         {listQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>User</th><th className={thCls}>Contact</th><th className={thCls}>Roles</th><th className={thCls}>Active</th><th className={thCls}>Actions</th></tr></thead>
+              <thead><tr><th className={thCls}>User</th><th className={thCls}>Contact</th><th className={thCls}>Roles</th><th className={thCls}>Driver type</th><th className={thCls}>Active</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((u: any) => (
-                  <tr key={u.id} className="border-t border-slate-100">
-                    <td className={tdCls}><span className="font-medium">{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}<div className="text-xs text-slate-400">{u.locale}</div></td>
-                    <td className={tdCls}>{u.email}<div className="text-xs text-slate-400">{u.phone ?? ''}</div></td>
+                  <tr key={u.id} className={rowCls}>
+                    <td className={tdCls}><span className={strongCls}>{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}<div className={subCls}>{u.locale}</div></td>
+                    <td className={tdCls}>{u.email}<div className={subCls}>{u.phone ?? ''}</div></td>
                     <td className={tdCls}><span className="flex flex-wrap gap-1">{(u.roles ?? []).map((r: string) => <Badge key={r} value="PENDING">{r}</Badge>)}</span></td>
+                    <td className={tdCls}>{u.driver_type
+                      ? <Badge value={u.driver_type}>{TRUCK_TYPE_LABELS[u.driver_type] ?? u.driver_type}</Badge>
+                      : (u.roles ?? []).includes('driver') ? <span className="text-xs text-amber-700">Not set</span> : <span className="text-slate-400">—</span>}</td>
                     <td className={tdCls}>{u.active ? <Badge value="DONE">Active</Badge> : <Badge value="CANCELLED">Inactive</Badge>}</td>
-                    <td className={tdCls}>
-                      <span className="flex gap-1">
-                        <button className={btnSecondary} onClick={() => startEdit(u)}>Edit</button>
-                        <button className={btnDanger} disabled={deleteMutation.isPending || user?.id === u.id} onClick={() => { if (window.confirm('Delete this user?')) deleteMutation.mutate(u.id) }}>Delete</button>
+                    <td className={tdActCls}>
+                      <span className="inline-flex gap-1">
+                        <button className={btnRow} onClick={() => startEdit(u)}>Edit</button>
+                        <button className={btnRowDanger} disabled={deleteMutation.isPending || user?.id === u.id} onClick={() => { if (window.confirm('Delete this user?')) deleteMutation.mutate(u.id) }}>Delete</button>
                       </span>
                     </td>
                   </tr>
                 ))}
-                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={5}><Empty text="No users found." /></td></tr>}
+                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={6}><Empty text="No users found." /></td></tr>}
               </tbody>
             </table>
           </div>

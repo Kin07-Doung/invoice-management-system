@@ -4,7 +4,7 @@ import { api, fetchOne } from '../lib/api'
 import { changePermission, parseChange, sameSet, type PermissionItem } from '../lib/rolePermissions'
 import { toast } from '../lib/toast'
 import { Icon } from './Icon'
-import { btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, Loading, tdCls, thCls } from './ui'
+import { btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, Loading, rowCls, tdCls, thCls } from './ui'
 
 interface RolePermissionData {
   permissions: PermissionItem[]
@@ -154,7 +154,7 @@ export function RolePermissions() {
                 {data.history.map((row, i) => {
                   const change = parseChange(row.note)
                   return (
-                    <tr key={i} className="border-t border-slate-100 align-top">
+                    <tr key={i} className={`${rowCls} align-top`}>
                       <td className={`${tdCls} whitespace-nowrap text-slate-500`}>{new Date(row.changed_at).toLocaleString()}</td>
                       <td className={`${tdCls} whitespace-nowrap`}>{row.changed_by ?? '—'}</td>
                       <td className={`${tdCls} font-medium capitalize text-slate-900`}>{row.role ?? '—'}</td>

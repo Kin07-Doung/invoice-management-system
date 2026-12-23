@@ -75,7 +75,7 @@ php artisan schedule:work                     # hourly trip planning + unreturne
 Seeded demo users (local development only — **change/disable before production**), all with
 password `password`: `admin@ckb.local`, `sales@ckb.local`, `dispatcher@ckb.local`,
 `warehouse@ckb.local`, `accounting@ckb.local`, `management@ckb.local`, `driver1@ckb.local` …
-`driver6@ckb.local`.
+`driver12@ckb.local` (7 Dry, 3 Frozen, 2 Chill drivers, one per truck).
 
 ## Frontend setup
 
