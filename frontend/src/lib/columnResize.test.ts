@@ -7,6 +7,7 @@ describe('column resize', () => {
   it('grabs only near the right edge of a header', () => {
     const rect = { right: 200, width: 100 }
     expect(onResizeEdge(197, rect)).toBe(true)
+    expect(onResizeEdge(203, rect)).toBe(true) // just past the border, inside the next column
     expect(onResizeEdge(150, rect)).toBe(false)
   })
 

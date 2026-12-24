@@ -9,9 +9,9 @@ export const MIN_WIDTH = 48
 export const MAX_WIDTH = 900
 const STORAGE_KEY = 'idms_column_widths'
 
-/** Is the pointer on the grab zone at the right edge of a header cell? */
+/** Is the pointer on the grab zone, centred on the border at the right edge of a header cell? */
 export function onResizeEdge(clientX: number, rect: { right: number; width: number }): boolean {
-  return rect.width > EDGE_PX * 3 && clientX >= rect.right - EDGE_PX && clientX <= rect.right + 2
+  return rect.width > EDGE_PX * 3 && Math.abs(clientX - rect.right) <= EDGE_PX
 }
 
 export const clampWidth = (width: number): number => Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)))
@@ -84,11 +84,13 @@ function restoreSaved(root: ParentNode) {
 export function installColumnResize(root: HTMLElement | Document = document): () => void {
   let drag: { table: HTMLTableElement; index: number; startX: number; widths: number[] } | null = null
 
+  /** The column whose right border is under the pointer; the grab zone reaches into both neighbours. */
   const edgeCell = (e: MouseEvent): HTMLTableCellElement | null => {
     const cell = (e.target as Element | null)?.closest?.('thead th') as HTMLTableCellElement | null
-    if (!cell || !onResizeEdge(e.clientX, cell.getBoundingClientRect())) return null
-    // The last column has nothing to its right to push, but can still be resized.
-    return cell
+    if (!cell) return null
+    if (onResizeEdge(e.clientX, cell.getBoundingClientRect())) return cell
+    const previous = cell.previousElementSibling as HTMLTableCellElement | null
+    return previous && onResizeEdge(e.clientX, previous.getBoundingClientRect()) ? previous : null
   }
 
   const onMove = (e: MouseEvent) => {

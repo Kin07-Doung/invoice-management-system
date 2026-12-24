@@ -282,7 +282,7 @@ function StopCard({ stop, canMove, targets, moving, onMoveJob, onMoveStop }: {
                 <th className={thNumCls}>Cartons</th>
                 <th className={thNumCls}>Weight</th>
                 <th className={thNumCls}>Amount</th>
-                {canMove && <th className={`${thCls} text-right`}><span className="sr-only">Move</span></th>}
+                {canMove && <th className={thCls}><span className="sr-only">Move</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

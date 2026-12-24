@@ -84,14 +84,14 @@ export function UploadRowList({ rows, showStatus = true }: { rows: UploadRow[]; 
         <thead className={stickyHeadCls}>
           <tr>
             <th className={head}><span className="sr-only">Details</span></th>
-            <th className={`${head} text-right`}>Row</th>
+            <th className={head}>Row</th>
             {showStatus && <th className={head}>Status</th>}
             <th className={head}>Invoice</th>
             <th className={head}>Date</th>
             <th className={head}>Customer</th>
             <th className={head}>Product</th>
-            <th className={`${head} text-right`}>Qty</th>
-            <th className={`${head} text-right`}>Amount</th>
+            <th className={head}>Qty</th>
+            <th className={head}>Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -103,7 +103,7 @@ export function UploadRowList({ rows, showStatus = true }: { rows: UploadRow[]; 
 }
 
 const COLUMN_COUNT = 9
-const head = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-2 text-left align-middle first:pl-3 last:pr-3'
+const head = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-2 text-center align-middle first:pl-3 last:pr-3'
 const cell = 'px-2 py-2.5 align-top first:pl-3 last:pr-3'
 
 function UploadRowLine({ row, showStatus }: { row: UploadRow; showStatus: boolean }) {
@@ -120,7 +120,7 @@ function UploadRowLine({ row, showStatus }: { row: UploadRow; showStatus: boolea
   return (
     <>
       <tr onClick={() => setOpen(!open)}
-        className={`cursor-pointer border-t border-slate-100 ${isError ? 'bg-red-50/50 hover:bg-red-50' : 'hover:bg-slate-50'}`}>
+        className={`cursor-pointer border-t border-slate-200 ${isError ? 'bg-red-50/50 hover:bg-red-50' : 'hover:bg-slate-50'}`}>
         <td className={cell}>
           <button type="button" aria-expanded={open} aria-label={open ? 'Hide details' : 'Show all details'}
             onClick={(e) => { e.stopPropagation(); setOpen(!open) }} className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700">
@@ -150,7 +150,7 @@ function UploadRowLine({ row, showStatus }: { row: UploadRow; showStatus: boolea
       </tr>
 
       {(errors.length > 0 || note) && (
-        <tr className={isError ? 'bg-red-50/50' : ''}>
+        <tr className={`no-grid ${isError ? 'bg-red-50/50' : ''}`}>
           <td />
           <td colSpan={columnCount - 1} className="whitespace-normal px-2 pb-2 pr-3 pt-0">
             {errors.length > 0 ? (
@@ -163,7 +163,7 @@ function UploadRowLine({ row, showStatus }: { row: UploadRow; showStatus: boolea
       )}
 
       {open && (
-        <tr className="bg-slate-50/70">
+        <tr className="no-grid bg-slate-50/70">
           <td />
           <td colSpan={columnCount - 1} className="whitespace-normal px-2 pb-3 pr-3 pt-1">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-white p-3 lg:grid-cols-4">

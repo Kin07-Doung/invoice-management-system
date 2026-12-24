@@ -354,17 +354,17 @@ export const labelCls = 'mb-1.5 block text-xs font-medium text-slate-700'
  * right-aligned in tabular figures, a muted second line, compact row actions.
  */
 /** Column name: bold and dark, a little smaller than the values. */
-export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-3 py-2 first:pl-4 last:pr-4 text-left align-middle'
+export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-3 py-2 first:pl-4 last:pr-4 text-center align-middle'
 /** Table value: one piece of information per cell, on one line. */
 export const tdCls = 'px-3 py-2.5 first:pl-4 last:pr-4 text-sm leading-5 text-slate-700 align-middle whitespace-nowrap'
-/** Header / cell for amounts, quantities and counts: right-aligned, digits line up. */
-export const thNumCls = `${thCls} text-right`
+/** Header (centered like every column name) / cell for amounts, quantities and counts: digits right-aligned so they line up. */
+export const thNumCls = thCls
 export const tdNumCls = `${tdCls} whitespace-nowrap text-right tabular-nums`
 /** Header / cell for the row-action column (Edit, Delete, …): right-aligned, never wraps. */
 export const thActCls = `${thCls} w-px text-right`
 export const tdActCls = `${tdCls} w-px whitespace-nowrap text-right`
 /** Row: thin divider; add rowClickCls when the whole row opens something. */
-export const rowCls = 'border-t border-slate-100'
+export const rowCls = 'border-t border-slate-200'
 export const rowClickCls = `${rowCls} cursor-pointer hover:bg-brand-50/60`
 export const rowSelectedCls = 'bg-brand-50 hover:bg-brand-50'
 /** Muted second line under a cell's main value (date, code, address…). */
@@ -397,7 +397,7 @@ export function SortHeader({ label, sortKey, sort, onSort, numeric = false }: {
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`group -mx-1 inline-flex items-center gap-1 rounded px-1 font-bold hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-brand-600 ${numeric ? 'flex-row-reverse' : ''} ${active ? 'text-slate-900' : ''}`}
+        className={`group -mx-1 inline-flex items-center gap-1 rounded px-1 font-semibold hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-brand-600 ${numeric ? 'flex-row-reverse' : ''} ${active ? 'text-slate-900' : ''}`}
         title={active === 'asc' ? 'Sorted ascending – click for descending' : active === 'desc' ? 'Sorted descending – click to clear' : 'Click to sort'}
       >
         {label}

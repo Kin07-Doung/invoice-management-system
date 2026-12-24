@@ -90,7 +90,7 @@ export function RolePermissions() {
           <table className="w-full border-separate border-spacing-0">
             <thead>
               <tr>
-                <th className={`border-b-2 border-slate-200 bg-slate-100 text-sm font-bold text-slate-800 px-4 py-2.5 sticky left-0 z-20 min-w-72 text-left align-middle lg:top-16`}>Permission</th>
+                <th className={`border-b-2 border-slate-200 bg-slate-100 text-sm font-bold text-slate-800 px-4 py-2.5 sticky left-0 z-20 min-w-72 text-center align-middle lg:top-16`}>Permission</th>
                 {roles.map((role) => {
                   const count = of(role).filter((name) => labelOf[name]).length
                   const custom = !sameSet(of(role), data.defaults[role])
