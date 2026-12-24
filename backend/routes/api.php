@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\CustomColumnController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DeliveryBoardController;
+use App\Http\Controllers\Api\V1\DeliveryMapController;
 use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\DriverTripController;
 use App\Http\Controllers\Api\V1\ExcelMappingController;
@@ -155,6 +156,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/trips', [TripController::class, 'index']);
             Route::get('/trips/{trip}', [TripController::class, 'show']);
             Route::get('/fleet/summary', [FleetController::class, 'summary']);
+            Route::get('/delivery-map', [DeliveryMapController::class, 'index']);
         });
         Route::middleware('permission:planning.manage')->group(function () {
             Route::post('/trips/plan', [TripController::class, 'plan']);
@@ -180,6 +182,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/driver/trips/today', [DriverTripController::class, 'today']);
             Route::get('/driver/trips/{trip}', [DriverTripController::class, 'show']);
             Route::post('/driver/trips/{trip}/start', [DriverTripController::class, 'start']);
+            Route::post('/driver/trips/{trip}/location', [DriverTripController::class, 'location'])->middleware('throttle:20,1');
             Route::post('/driver/stops/{stop}/arrive', [DriverTripController::class, 'arrive']);
             Route::post('/driver/stops/{stop}/complete', [DriverTripController::class, 'complete']);
         });

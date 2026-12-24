@@ -69,3 +69,45 @@ export interface FleetSummary {
   types: FleetTypeSummary[]
   untyped_drivers: number
 }
+
+export interface MapStop {
+  id: number
+  sequence: number
+  status: 'PENDING' | 'ARRIVED' | 'DONE' | 'FAILED'
+  customer_name: string | null
+  branch_name: string | null
+  address_text: string | null
+  lat: number | null
+  lng: number | null
+  arrived_at: string | null
+  completed_at: string | null
+  gps_lat: number | null
+  gps_lng: number | null
+}
+
+export interface MapTrip {
+  id: number
+  trip_no: string
+  status: string
+  delivery_type: string
+  truck: { plate_no: string; truck_type: TruckType; truck_type_label: string } | null
+  driver: { id: number; name: string; phone: string | null } | null
+  started_at: string | null
+  completed_at: string | null
+  /** Last position sent by the driver app. */
+  last_location: { lat: number; lng: number; at: string | null } | null
+  stops_total: number
+  stops_done: number
+  stops_failed: number
+  next_stop_id: number | null
+  stops: MapStop[]
+  /** GPS trail, oldest first: [lat, lng] pairs. */
+  trail: [number, number][]
+}
+
+/** GET /api/v1/delivery-map */
+export interface DeliveryMap {
+  date: string
+  depot: { lat: number; lng: number }
+  trips: MapTrip[]
+}

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiErrorMessage, ensureCsrf, fetchList, getDriverToken, setDriverToken } from '../../lib/api'
 import { compressPhoto } from '../../lib/driverMedia'
+import { useLiveLocation } from '../../lib/liveLocation'
 import { enqueueAction, flushQueue, formDataToFields, isOfflineError, onQueueChange, pendingActions } from '../../lib/offlineQueue'
 import { BrandLogo, BrandTile } from '../../components/Brand'
 import SignaturePad from '../../components/SignaturePad'
@@ -123,6 +124,9 @@ export default function DriverAppPage() {
   }, [trips, selectedTripId])
 
   const selectedTrip = trips.find((tr: any) => tr.id === selectedTripId) ?? null
+  // Share the phone's position with the office map while one of today's trips is on the road.
+  const onRoadTripId: number | null = trips.find((tr: any) => tr.status === 'ON_ROAD')?.id ?? null
+  const locationState = useLiveLocation(token ? onRoadTripId : null)
 
   const onLogin = async (e: FormEvent) => {
     e.preventDefault()
@@ -214,6 +218,16 @@ export default function DriverAppPage() {
         <Card className="p-4"><Empty text="No trips assigned to you today. Approved trips will appear here." /></Card>
       ) : (
         <>
+          {locationState === 'sharing' && (
+            <p className="mb-3 rounded-lg bg-leaf-50 px-3 py-2 text-xs text-leaf-800 ring-1 ring-leaf-200">📍 Sharing your location with the office while the trip is on the road. Keep this app open.</p>
+          )}
+          {(locationState === 'denied' || locationState === 'unavailable') && (
+            <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
+              {locationState === 'denied'
+                ? '📍 Location is blocked. Allow location for this app in your phone/browser settings so the office can see your truck on the map.'
+                : '📍 Cannot get your location. Turn on GPS so the office can see your truck on the map.'}
+            </p>
+          )}
           <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
             {trips.map((trip: any) => (
               <button

@@ -31,6 +31,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/app/planning', labelKey: 'nav.planning', permission: 'planning.manage', icon: 'route' },
       { to: '/app/trips', labelKey: 'nav.trips', permission: 'trips.view|planning.manage', icon: 'truck' },
+      { to: '/app/map', labelKey: 'nav.map', permission: 'trips.view|planning.manage', icon: 'map' },
       { to: '/app/exceptions', labelKey: 'nav.exceptions', permission: 'exceptions.manage|trips.view', icon: 'returns' },
     ],
   },

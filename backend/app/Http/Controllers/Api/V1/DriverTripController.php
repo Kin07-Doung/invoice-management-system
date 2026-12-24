@@ -21,6 +21,7 @@ use App\Models\IdempotencyKey;
 use App\Models\ProductReturn;
 use App\Models\StopJobResult as StopJobResultModel;
 use App\Models\Trip;
+use App\Models\TripLocation;
 use App\Models\TripStop;
 use App\Services\Alerts\AlertService;
 use App\Services\Delivery\InvoiceStatusResolver;
@@ -107,6 +108,30 @@ class DriverTripController extends Controller
         return response()->json(['data' => new TripResource($trip->fresh()->load(['truck', 'stops.jobs']))]);
     }
 
+    /**
+     * Live position from the driver app (sent about once a minute while the trip is on the road).
+     * Positions for trips that are not on the road are ignored, so a late send never fails the app.
+     */
+    public function location(Request $request, Trip $trip): JsonResponse
+    {
+        $this->driverFor($request);
+        Gate::authorize('view', $trip);
+
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+            'accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+        ]);
+
+        if ($trip->status !== TripStatus::ON_ROAD) {
+            return response()->json(['data' => ['recorded' => false]]);
+        }
+
+        TripLocation::record($trip, (float) $data['lat'], (float) $data['lng'], isset($data['accuracy']) ? (float) $data['accuracy'] : null);
+
+        return response()->json(['data' => ['recorded' => true]]);
+    }
+
     /** Mark a stop arrived, recording GPS + time. */
     public function arrive(Request $request, TripStop $stop): JsonResponse
     {
@@ -125,6 +150,9 @@ class DriverTripController extends Controller
             $stop->gps_lat = $data['gps_lat'] ?? $stop->gps_lat;
             $stop->gps_lng = $data['gps_lng'] ?? $stop->gps_lng;
             $stop->save();
+        }
+        if (isset($data['gps_lat'], $data['gps_lng'])) {
+            TripLocation::record($stop->trip, (float) $data['gps_lat'], (float) $data['gps_lng']);
         }
 
         return response()->json(['data' => new TripStopResource($stop->fresh()->load('jobs'))]);
@@ -279,6 +307,9 @@ class DriverTripController extends Controller
                 ? StopStatus::FAILED
                 : StopStatus::DONE;
             $stop->save();
+            if ($request->filled('gps_lat') && $request->filled('gps_lng')) {
+                TripLocation::record($trip, (float) $request->input('gps_lat'), (float) $request->input('gps_lng'));
+            }
 
             // Failed jobs auto-reschedule; invoice statuses follow their jobs.
             foreach ($failedJobs as $failedJob) {

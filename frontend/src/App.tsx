@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -18,6 +18,9 @@ import AlertsPage from './pages/office/AlertsPage'
 import SettingsPage from './pages/office/SettingsPage'
 import UsersPage from './pages/office/UsersPage'
 import ReportsPage from './pages/office/ReportsPage'
+
+/** Loaded on demand: the map library is only downloaded when the map page opens. */
+const DeliveryMapPage = lazy(() => import('./pages/office/DeliveryMapPage'))
 import { Loading } from './components/ui'
 import { Toaster } from './components/Toaster'
 import { apiErrorMessage } from './lib/api'
@@ -67,6 +70,7 @@ export default function App() {
               <Route path="board" element={<BoardPage />} />
               <Route path="planning" element={<PlanningPage />} />
               <Route path="trips" element={<TripsPage />} />
+              <Route path="map" element={<Suspense fallback={<Loading label="Loading map…" />}><DeliveryMapPage /></Suspense>} />
               <Route path="exceptions" element={<ExceptionsPage />} />
               <Route path="handovers" element={<HandoversPage />} />
               <Route path="master" element={<MasterDataPage />} />

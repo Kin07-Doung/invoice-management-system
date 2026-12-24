@@ -6,7 +6,7 @@ const en = {
     app: { title: 'CKB IDMS', subtitle: 'Invoice Delivery Management' },
     nav: {
       dashboard: 'Dashboard', uploads: 'Excel Upload', invoices: 'Invoices', board: 'Delivery Board',
-      planning: 'Trip Planning', trips: 'Trips', exceptions: 'Returns & Exceptions', handovers: 'Invoice & Cash Handover',
+      planning: 'Trip Planning', trips: 'Trips', map: 'Delivery Map', exceptions: 'Returns & Exceptions', handovers: 'Invoice & Cash Handover',
       master: 'Master Data', settings: 'Settings', users: 'Users & Roles', reports: 'Reports', alerts: 'Alerts',
       group: { overview: 'Overview', orders: 'Orders', delivery: 'Delivery', finance: 'Finance & Insights', admin: 'Administration' },
     },
@@ -24,7 +24,7 @@ const kh = {
     app: { title: 'CKB IDMS', subtitle: 'ការគ្រប់គ្រងការដឹកជញ្ជូនវិក្កយបត្រ' },
     nav: {
       dashboard: 'ផ្ទាំងគ្រប់គ្រង', uploads: 'ផ្ទុក Excel', invoices: 'វិក្កយបត្រ', board: 'ក្ដារដឹកជញ្ជូន',
-      planning: 'រៀបចំដំណើរ', trips: 'ដំណើរ', exceptions: 'ការត្រឡប់ និងករណីលើកលែង', handovers: 'ប្រគល់វិក្កយបត្រ និងសាច់ប្រាក់',
+      planning: 'រៀបចំដំណើរ', trips: 'ដំណើរ', map: 'ផែនទីដឹកជញ្ជូន', exceptions: 'ការត្រឡប់ និងករណីលើកលែង', handovers: 'ប្រគល់វិក្កយបត្រ និងសាច់ប្រាក់',
       master: 'ទិន្នន័យមូលដ្ឋាន', settings: 'ការកំណត់', users: 'អ្នកប្រើ និងតួនាទី', reports: 'របាយការណ៍', alerts: 'ការជូនដំណឹង',
       group: { overview: 'ទិដ្ឋភាពទូទៅ', orders: 'ការបញ្ជាទិញ', delivery: 'ការដឹកជញ្ជូន', finance: 'ហិរញ្ញវត្ថុ និងរបាយការណ៍', admin: 'ការគ្រប់គ្រងប្រព័ន្ធ' },
     },

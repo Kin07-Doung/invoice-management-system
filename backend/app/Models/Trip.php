@@ -31,10 +31,19 @@ class Trip extends Model
             'approved_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'last_location_at' => 'datetime',
+            'last_lat' => 'float',
+            'last_lng' => 'float',
             'temp_at_loading' => 'decimal:1',
             'planned_cartons' => 'decimal:3',
             'planned_kg' => 'decimal:3',
         ];
+    }
+
+    /** GPS trail sent by the driver app while on the road. */
+    public function locations(): HasMany
+    {
+        return $this->hasMany(TripLocation::class);
     }
 
     public function truck(): BelongsTo
