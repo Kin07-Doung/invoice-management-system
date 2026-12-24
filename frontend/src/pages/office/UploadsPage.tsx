@@ -1,17 +1,18 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
 import { toast } from '../../lib/toast'
+import { UploadRowList, UploadRowTiles, UploadStatusBanner } from '../../components/UploadRows'
+import { batchStatusLabel, ROW_STATUS_INFO } from '../../lib/uploadRows'
 import { useAuth } from '../../context/AuthContext'
 import {
-  Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  btnRow, btnRowDanger, Loading, Modal, PageHeader, Pagination, rowCls, rowSelectedCls, strongCls, subCls, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls,
+  Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
+  btnRow, btnRowDanger, Loading, Modal, PageHeader, Pagination, rowCls, rowSelectedCls, strongCls, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls,
 } from '../../components/ui'
 
 const BATCH_STATUSES = ['', 'PARSING', 'VALIDATED', 'CONFIRMED', 'CANCELLED', 'FAILED']
-const ROW_STATUSES = ['', 'OK', 'ERROR', 'DUPLICATE', 'HOLD']
-
 const FIELD_LABELS: Record<string, string> = {
   invoice_no: 'Invoice No', invoice_date: 'Invoice Date', customer_code: 'Customer Code', item_code: 'Item Code',
   qty: 'Qty', amount: 'Amount', unit: 'Unit', payment_terms: 'Payment Terms', address_code: 'Branch Code',
@@ -32,29 +33,29 @@ function ColumnMatches({ matches }: { matches: ColumnMatchInfo }) {
   const ignored = matches.ignored ?? []
 
   return (
-    <details className="mt-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm" open={missing.length > 0}>
-      <summary className="cursor-pointer font-medium text-slate-700">
-        Columns detected{matches.header_row ? ` (headers on row ${matches.header_row})` : ''}: {matched.length} matched
-        {missing.length > 0 && <span className="text-red-700"> · {missing.length} missing</span>}
-        {ignored.length > 0 && <span className="text-slate-500"> · {ignored.length} ignored</span>}
+    <details className={`rounded-xl border px-4 py-3 text-sm ${missing.length > 0 ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white'}`} open={missing.length > 0}>
+      <summary className="cursor-pointer font-semibold text-slate-700">
+        {missing.length > 0
+          ? <span className="text-red-800">Your file is missing {missing.length} required column{missing.length === 1 ? '' : 's'}: {missing.map((f) => FIELD_LABELS[f] ?? f).join(', ')}</span>
+          : <>How the Excel columns were read <span className="font-normal text-slate-500">({matched.length} columns used{ignored.length > 0 ? `, ${ignored.length} not needed` : ''})</span></>}
       </summary>
       <div className="mt-2 grid gap-3 md:grid-cols-3">
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase text-leaf-700">Matched</p>
+          <p className="mb-1 text-sm font-bold text-leaf-700">Used</p>
           <ul className="space-y-0.5">
             {matched.map(([field, header]) => (
-              <li key={field}><span className="font-medium">{FIELD_LABELS[field] ?? header}</span> ← <span className="text-slate-600">"{header}"</span></li>
+              <li key={field}><span className="font-medium">{FIELD_LABELS[field] ?? header}</span> <span className="text-slate-500">from column "{header}"</span></li>
             ))}
           </ul>
         </div>
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase text-red-700">Missing (required)</p>
+          <p className="mb-1 text-sm font-bold text-red-700">Missing (required)</p>
           {missing.length === 0 ? <p className="text-slate-500">None</p> : (
             <ul className="space-y-0.5 text-red-800">{missing.map((field) => <li key={field}>{FIELD_LABELS[field] ?? field}</li>)}</ul>
           )}
         </div>
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Ignored (not used)</p>
+          <p className="mb-1 text-sm font-bold text-slate-500">Not needed</p>
           {ignored.length === 0 ? <p className="text-slate-500">None</p> : <p className="text-slate-600">{ignored.join(', ')}</p>}
         </div>
       </div>
@@ -200,7 +201,7 @@ export default function UploadsPage() {
             </select>
           </div>
           <button type="submit" className={btnPrimary} disabled={uploadMutation.isPending}>
-            {uploadMutation.isPending ? 'Uploading…' : 'Upload & validate'}
+            <Icon name="upload" className="h-4 w-4 shrink-0" />{uploadMutation.isPending ? 'Uploading…' : 'Upload & validate'}
           </button>
         </form>
         <p className="mt-2 text-xs text-slate-500">Tip: a sample workbook is available at <code>docs/sample-invoice-upload.xlsx</code> in the project folder.</p>
@@ -210,32 +211,35 @@ export default function UploadsPage() {
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
           <input className={inputCls} style={{ width: 220 }} placeholder="Search file name" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
           <select className={inputCls} style={{ width: 180 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
-            {BATCH_STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'All statuses' : s}</option>)}
+            {BATCH_STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'All statuses' : batchStatusLabel(s)}</option>)}
           </select>
         </div>
         {batchesQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>File</th><th className={thCls}>Status</th><th className={thCls}>Rows</th><th className={thNumCls}>Invoices created</th><th className={thCls}>Uploaded by</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th className={thCls}>File</th><th className={thCls}>Uploaded</th><th className={thCls}>Status</th><th className={thNumCls}>Rows</th><th className={thNumCls}>Ready</th><th className={thNumCls}>Problems</th><th className={thNumCls}>Invoices created</th><th className={thCls}>Uploaded by</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {(batchesQuery.data?.items ?? []).map((b: any) => (
                   <tr key={b.id} className={`${rowCls} ${selectedId === b.id ? rowSelectedCls : ''}`}>
-                    <td className={tdCls}><span className={strongCls}>{b.file_name}</span><div className={subCls}>{new Date(b.created_at).toLocaleString()}</div></td>
-                    <td className={tdCls}><Badge value={b.status} /></td>
-                    <td className={tdCls}><RowCounts batch={b} /></td>
+                    <td className={tdCls}><span className={strongCls}>{b.file_name}</span></td>
+                    <td className={tdCls}>{new Date(b.created_at).toLocaleString()}</td>
+                    <td className={tdCls}><Badge value={b.status}>{batchStatusLabel(b.status)}</Badge></td>
+                    <td className={tdNumCls}>{b.total_rows ?? 0}</td>
+                    <td className={`${tdNumCls} text-leaf-700`}>{b.ok_rows ?? 0}</td>
+                    <td className={`${tdNumCls} ${problemCount(b) > 0 ? 'font-semibold text-red-700' : 'text-slate-400'}`}>{problemCount(b)}</td>
                     <td className={tdNumCls}>{b.invoices_created}</td>
                     <td className={tdCls}>{b.uploader?.name ?? b.uploaded_by ?? '—'}</td>
                     <td className={tdActCls}>
                       <div className="inline-flex gap-1">
-                        <button className={btnRow} onClick={() => openBatch(b.id)}>Review</button>
+                        <button className={btnRow} onClick={() => openBatch(b.id)}><Icon name="eye" className="h-4 w-4 shrink-0" />Review</button>
                         {b.status !== 'CONFIRMED' && (
-                          <button className={btnRowDanger} disabled={deleteMutation.isPending} onClick={() => deleteBatch(b)}>Delete</button>
+                          <button className={btnRowDanger} disabled={deleteMutation.isPending} onClick={() => deleteBatch(b)}><Icon name="trash" className="h-4 w-4 shrink-0" />Delete</button>
                         )}
                       </div>
                     </td>
                   </tr>
                 ))}
-                {(batchesQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={6}><Empty text="No upload batches yet." /></td></tr>}
+                {(batchesQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={9}><Empty text="No upload batches yet." /></td></tr>}
               </tbody>
             </table>
           </div>
@@ -246,70 +250,62 @@ export default function UploadsPage() {
       {selectedId !== null && (
         <Modal
           title={batch?.file_name ?? 'Upload'}
-          subtitle={batch && <>Mapping: {batch.mapping?.name ?? 'default'} · {batch.total_rows} row(s)</>}
-          actions={batch && <Badge value={batch.status} />}
+          subtitle={batch && <>{batch.total_rows} row{batch.total_rows === 1 ? '' : 's'} · uploaded {new Date(batch.created_at).toLocaleString()}{batch.uploader?.name ? ` by ${batch.uploader.name}` : ''}</>}
+          actions={batch && <Badge value={batch.status}>{batchStatusLabel(batch.status)}</Badge>}
           onClose={() => setSelectedId(null)}
         >
           {notices}
           {batchQuery.isLoading ? <Loading /> : batch ? (
-            <>
-              <div className="h-2 overflow-hidden rounded bg-slate-100">
-                <div className="h-full bg-leaf-500 transition-all" style={{ width: `${batch.progress_pct ?? 0}%` }} />
-              </div>
-              <p className="mt-1 text-xs text-slate-500">{batch.progress_pct ?? 0}% · OK {batch.ok_rows} · Errors {batch.error_rows} · Duplicates {batch.duplicate_rows} · Holds {batch.hold_rows}</p>
-              {batch.status === 'PARSING' && !batch.progress_pct && batchQuery.dataUpdatedAt - new Date(batch.created_at).getTime() > 30_000 && (
-                <p className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                  This file is still waiting to be processed. The background queue worker is probably not running. Start it on the server with <code>php artisan queue:work database</code>, and this batch will continue automatically.
-                </p>
-              )}
-              {batch.failure_message && <p className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{batch.failure_message}</p>}
-              {batch.column_matches && <ColumnMatches matches={batch.column_matches} />}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  className={btnPrimary}
-                  disabled={batch.status !== 'VALIDATED' || confirmMutation.isPending}
-                  onClick={() => confirmMutation.mutate(batch.id)}
-                  title={batch.status !== 'VALIDATED' ? 'Available once parsing/validation finishes' : 'Create invoices from OK rows'}
-                >Confirm import</button>
-                <a className={btnSecondary} href={`/api/v1/upload-batches/${batch.id}/errors.xlsx`} target="_blank" rel="noreferrer">Download error rows (.xlsx)</a>
-                {batch.status !== 'CONFIRMED' && batch.status !== 'CANCELLED' && (
-                  <button className={btnDanger} disabled={cancelMutation.isPending} onClick={() => { if (window.confirm('Cancel this batch?')) cancelMutation.mutate(batch.id) }}>Cancel batch</button>
+            <div className="space-y-5">
+              <UploadStatusBanner batch={batch}>
+                {batch.error_rows > 0 && batch.status !== 'CANCELLED' && (
+                  <a className={btnSecondary} href={`/api/v1/upload-batches/${batch.id}/errors.xlsx`} target="_blank" rel="noreferrer"><Icon name="download" className="h-4 w-4 shrink-0" />Download rows to fix</a>
                 )}
-                {batch.status !== 'CONFIRMED' && (
-                  <button className={btnDanger} disabled={deleteMutation.isPending} onClick={() => deleteBatch(batch)}>Delete upload</button>
+                {batch.status === 'VALIDATED' && batch.ok_rows > 0 && (
+                  <button className={btnPrimary} disabled={confirmMutation.isPending} onClick={() => confirmMutation.mutate(batch.id)}>
+                    <Icon name="check" className="h-4 w-4 shrink-0" />{confirmMutation.isPending ? 'Importing…' : `Import ${batch.ok_rows} row${batch.ok_rows === 1 ? '' : 's'}`}
+                  </button>
                 )}
-              </div>
+              </UploadStatusBanner>
 
-              <div className="mt-6 flex flex-wrap items-center gap-2">
-                <h3 className="mr-2 font-semibold">Rows</h3>
-                <select className={inputCls} style={{ width: 180 }} value={rowStatus} onChange={(e) => { setRowStatus(e.target.value); setRowPage(1) }}>
-                  {ROW_STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'All row statuses' : s}</option>)}
-                </select>
-              </div>
-              {rowsQuery.isLoading ? <Loading /> : (
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full">
-                    <thead><tr><th className={thNumCls}>Row</th><th className={thCls}>Invoice</th><th className={thCls}>Status</th><th className={thCls}>Errors / mapped data</th></tr></thead>
-                    <tbody>
-                      {(rowsQuery.data?.items ?? []).map((r: any) => (
-                        <tr key={r.id} className={`${rowCls} align-top`}>
-                          <td className={`${tdNumCls} text-slate-500`}>{r.row_number}</td>
-                          <td className={`${tdCls} whitespace-nowrap`}><span className={strongCls}>{r.invoice_no ?? '—'}</span></td>
-                          <td className={tdCls}><Badge value={r.status} /></td>
-                          <td className={tdCls}>
-                            {(r.error_messages ?? []).length > 0
-                              ? <span className="text-red-700">{(r.error_messages ?? []).join('; ')}</span>
-                              : <details><summary className="cursor-pointer text-slate-500">View mapped</summary><pre className="mt-1 max-w-xl overflow-x-auto rounded bg-slate-50 p-2 text-xs">{JSON.stringify(r.mapped ?? r.raw ?? {}, null, 2)}</pre></details>}
-                          </td>
-                        </tr>
-                      ))}
-                      {(rowsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={4}><Empty text="No rows match." /></td></tr>}
-                    </tbody>
-                  </table>
+              {batch.status === 'PARSING' && !batch.progress_pct && batchQuery.dataUpdatedAt - new Date(batch.created_at).getTime() > 30_000 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[15px] text-amber-900">
+                  <p className="font-semibold">Checking has not started yet.</p>
+                  <p>Please ask your system administrator to start the background worker. This upload will continue by itself after that.</p>
+                  <p className="mt-1 text-xs text-amber-700">For the administrator: <code>php artisan queue:work database</code></p>
                 </div>
               )}
-              <Pagination meta={rowsQuery.data?.meta} onPage={setRowPage} />
-            </>
+              {batch.failure_message && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-800">{batch.failure_message}</p>}
+              {batch.column_matches?.missing?.length > 0 && <ColumnMatches matches={batch.column_matches} />}
+
+              {batch.total_rows > 0 && (
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-base font-bold text-slate-900">Rows in this file</h3>
+                    {rowStatus && (
+                      <p className="text-sm text-slate-600">
+                        Showing only <strong>{ROW_STATUS_INFO[rowStatus]?.label ?? rowStatus}</strong> ·{' '}
+                        <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => { setRowStatus(''); setRowPage(1) }}>Show all rows</button>
+                      </p>
+                    )}
+                  </div>
+                  <UploadRowTiles batch={batch} value={rowStatus} onChange={(v) => { setRowStatus(v); setRowPage(1) }} />
+                  {rowsQuery.isLoading ? <Loading /> : <UploadRowList rows={rowsQuery.data?.items ?? []} />}
+                  <Pagination meta={rowsQuery.data?.meta} onPage={setRowPage} />
+                </section>
+              )}
+
+              {batch.column_matches && !(batch.column_matches.missing?.length > 0) && <ColumnMatches matches={batch.column_matches} />}
+
+              {batch.status !== 'CONFIRMED' && (
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4">
+                  {batch.status !== 'CANCELLED' && (
+                    <button className={btnRowDanger} disabled={cancelMutation.isPending} onClick={() => { if (window.confirm('Cancel this upload? Nothing from it will be imported.')) cancelMutation.mutate(batch.id) }}><Icon name="xCircle" className="h-4 w-4 shrink-0" />Cancel this upload</button>
+                  )}
+                  <button className={btnRowDanger} disabled={deleteMutation.isPending} onClick={() => deleteBatch(batch)}><Icon name="trash" className="h-4 w-4 shrink-0" />Delete upload</button>
+                </div>
+              )}
+            </div>
           ) : <Empty text="Upload not found." />}
         </Modal>
       )}
@@ -317,20 +313,7 @@ export default function UploadsPage() {
   )
 }
 
-/** "120 rows · 118 OK · 2 errors": problem counts only appear when they are not zero. */
-function RowCounts({ batch }: { batch: any }) {
-  const parts: Array<[number, string, string]> = [
-    [batch.ok_rows, 'OK', 'text-leaf-700'],
-    [batch.error_rows, batch.error_rows === 1 ? 'error' : 'errors', 'font-medium text-red-700'],
-    [batch.duplicate_rows, batch.duplicate_rows === 1 ? 'duplicate' : 'duplicates', 'text-amber-700'],
-    [batch.hold_rows, 'on hold', 'text-orange-700'],
-  ]
-  return (
-    <div className="whitespace-nowrap">
-      <span className="tabular-nums text-slate-900">{batch.total_rows ?? 0}</span> <span className="text-slate-500">rows</span>
-      <div className="mt-0.5 flex gap-2 text-xs leading-4 tabular-nums">
-        {parts.filter(([n], i) => i === 0 || Number(n) > 0).map(([n, label, cls]) => <span key={label} className={cls}>{n ?? 0} {label}</span>)}
-      </div>
-    </div>
-  )
+/** Rows that will not be imported: need fixing, already in the system, or on hold. */
+function problemCount(batch: any): number {
+  return Number(batch.error_rows ?? 0) + Number(batch.duplicate_rows ?? 0) + Number(batch.hold_rows ?? 0)
 }

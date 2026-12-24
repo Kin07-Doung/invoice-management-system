@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -6,9 +7,10 @@ import { api, fetchList } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
 import { FleetCapacity } from '../../components/FleetCapacity'
+import { DateFilter } from '../../components/DateFilter'
 import {
   Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading,
-  num, PageHeader, rowCls, subCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
+  num, PageHeader, rowCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
 } from '../../components/ui'
 
 export default function PlanningPage() {
@@ -50,15 +52,15 @@ export default function PlanningPage() {
       <PageHeader
         title={t('nav.planning')}
         subtitle="Run the planner for a date: scheduled jobs are grouped by zone and loaded onto compatible trucks."
-        actions={<Link to="/app/trips" className={btnSecondary}>Open trips</Link>}
+        actions={<Link to="/app/trips" className={btnSecondary}><Icon name="truck" className="h-4 w-4 shrink-0" />Open trips</Link>}
       />
       <ErrorBox error={planMutation.error ?? tripsQuery.error} />
 
       <Card className="mb-6 p-4">
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); setPlannedTrips(null); planMutation.mutate() }}>
           <div>
-            <label className={labelCls} htmlFor="plan-date">Delivery date</label>
-            <input id="plan-date" type="date" className={inputCls} style={{ width: 180 }} value={date} onChange={(e) => { setDate(e.target.value); setPlannedTrips(null) }} required />
+            <label className={labelCls}>Delivery date</label>
+            <DateFilter value={date} onChange={(d) => { setDate(d); setPlannedTrips(null) }} label="Delivery date" />
           </div>
           <div>
             <label className={labelCls} htmlFor="plan-type">Temperature lane</label>
@@ -67,7 +69,7 @@ export default function PlanningPage() {
             </select>
           </div>
           <button type="submit" className={btnPrimary} disabled={!can('planning.manage') || planMutation.isPending}>
-            {planMutation.isPending ? 'Planning…' : 'Run trip planning'}
+            <Icon name="route" className="h-4 w-4 shrink-0" />{planMutation.isPending ? 'Planning…' : 'Run trip planning'}
           </button>
           {!can('planning.manage') && <span className="text-xs text-slate-500">Requires the planning permission.</span>}
         </form>
@@ -82,19 +84,21 @@ export default function PlanningPage() {
           {tripsQuery.isLoading && !plannedTrips ? <Loading /> : (
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck / Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Load</th><th className={thCls}>Status</th></tr></thead>
+                <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Weight</th><th className={thCls}>Status</th></tr></thead>
                 <tbody>
                   {trips.map((trip: any) => (
                     <tr key={trip.id} className={rowCls}>
-                      <td className={tdCls}><Link className="font-medium text-brand-700 hover:underline" to={`/app/trips?trip=${trip.id}`}>{trip.trip_no}</Link><div className={subCls}>{trip.trip_date}</div></td>
+                      <td className={tdCls}><Link className="font-medium text-brand-700 hover:underline" to={`/app/trips?trip=${trip.id}`}>{trip.trip_no}</Link></td>
                       <td className={tdCls}><Badge value={trip.delivery_type} /></td>
-                      <td className={tdCls}>{trip.truck?.plate_no ?? '—'}<div className={subCls}>{trip.driver?.name ?? 'No driver'}</div></td>
+                      <td className={tdCls}>{trip.truck?.plate_no ?? '—'}</td>
+                      <td className={tdCls}>{trip.driver?.name ?? <span className="text-amber-700">No driver</span>}</td>
                       <td className={tdNumCls}>{trip.stops_count ?? trip.stops?.length ?? '—'}</td>
-                      <td className={tdNumCls}>{num(trip.planned_cartons)} ctn<div className={subCls}>{num(trip.planned_kg, 2)} kg</div></td>
+                      <td className={tdNumCls}>{num(trip.planned_cartons)} ctn</td>
+                      <td className={tdNumCls}>{num(trip.planned_kg, 2)} kg</td>
                       <td className={tdCls}><Badge value={trip.status} /></td>
                     </tr>
                   ))}
-                  {trips.length === 0 && <tr><td className={tdCls} colSpan={6}><Empty text="No trips yet — run planning for this date." /></td></tr>}
+                  {trips.length === 0 && <tr><td className={tdCls} colSpan={8}><Empty text="No trips yet — run planning for this date." /></td></tr>}
                 </tbody>
               </table>
             </div>

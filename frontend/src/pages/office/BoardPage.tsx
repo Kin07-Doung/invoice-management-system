@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, fetchList } from '../../lib/api'
 import { useFleetSummary } from '../../lib/fleet'
-import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, rowCls, strongCls, subCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { countByStatus, groupJobs, statusLabel, type BoardJob, type JobGrouping } from '../../lib/jobGroups'
+import { Icon } from '../../components/Icon'
+import { DateFilter } from '../../components/DateFilter'
+import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, rowCls, stickyHeadCls, subCls, tableScrollCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 const LANES = [
   { type: 'F', truckType: 'FREEZER', title: 'Frozen', accent: 'border-t-sky-400', head: 'bg-sky-50' },
@@ -41,7 +44,7 @@ export default function BoardPage() {
         subtitle="Scheduled jobs for the day, grouped by temperature lane and status."
         actions={(
           <>
-            <input type="date" className={inputCls} style={{ width: 170 }} value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateFilter value={date} onChange={setDate} label="Delivery date" />
             <select className={inputCls} style={{ width: 150 }} value={type} onChange={(e) => setType(e.target.value)}>
               <option value="">All lanes</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
             </select>
@@ -99,38 +102,153 @@ export default function BoardPage() {
       ) : null}
 
       <Card className="mt-6">
-        <TableTitle>All jobs for {date}</TableTitle>
         <JobsTable date={date} type={type} zoneId={zoneId} />
       </Card>
     </div>
   )
 }
 
+const GROUPINGS: { value: JobGrouping; label: string }[] = [
+  { value: 'trip', label: 'Trip' },
+  { value: 'customer', label: 'Customer' },
+  { value: 'none', label: 'None' },
+]
+
+/** Every job of the day, grouped by trip (default) or customer, with search and status filter. */
 function JobsTable({ date, type, zoneId }: { date: string; type: string; zoneId: string }) {
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [grouping, setGrouping] = useState<JobGrouping>('trip')
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
+
   const query = useQuery({
-    queryKey: ['board-jobs', date, type, zoneId],
-    queryFn: () => fetchList<any>('/api/v1/delivery-jobs', { date, type: type || undefined, zone_id: zoneId || undefined, per_page: 100 }),
+    queryKey: ['board-jobs', date, type, zoneId, search, page],
+    queryFn: () => fetchList<BoardJob>('/api/v1/delivery-jobs', {
+      date, type: type || undefined, zone_id: zoneId || undefined, search: search || undefined, page, per_page: 100,
+    }),
+    placeholderData: keepPreviousData,
   })
-  if (query.isLoading) return <Loading />
+
+  const allJobs = query.data?.items ?? []
+  const counts = countByStatus(allJobs)
+  const jobs = status ? allJobs.filter((j) => j.status === status) : allJobs
+  const groups = groupJobs(jobs, grouping)
+  const showGroupRows = grouping !== 'none'
+  const showTripColumn = grouping !== 'trip'
+  const showCustomerColumn = grouping !== 'customer'
+  const columnCount = 6 + (showTripColumn ? 1 : 0) + (showCustomerColumn ? 2 : 0)
+
+  const toggle = (key: string) => setCollapsed((prev) => {
+    const next = new Set(prev)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
+
+  const chip = (value: string, label: string, count: number) => (
+    <button key={value || 'all'} type="button" onClick={() => setStatus(value)} aria-pressed={status === value}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors ${status === value
+        ? 'bg-brand-600 text-white ring-brand-600'
+        : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'}`}>
+      {label}<span className={`tabular-nums ${status === value ? 'text-white/80' : 'text-slate-400'}`}>{count}</span>
+    </button>
+  )
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full">
-        <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Zone</th><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thNumCls}>Load</th><th className={thCls}>Trip</th></tr></thead>
-        <tbody>
-          {(query.data?.items ?? []).map((job: any) => (
-            <tr key={job.id} className={rowCls}>
-              <td className={tdCls}><span className={strongCls}>{job.invoice?.invoice_no ?? '—'}</span></td>
-              <td className={tdCls}>{job.invoice?.customer?.name ?? '—'}</td>
-              <td className={tdCls}>{job.invoice?.address?.zone?.name ?? '—'}</td>
-              <td className={tdCls}><Badge value={job.delivery_type} /></td>
-              <td className={tdCls}><Badge value={job.status} /></td>
-              <td className={tdNumCls}>{num(job.total_cartons)} ctn<div className={subCls}>{num(job.total_kg, 2)} kg</div></td>
-              <td className={`${tdCls} whitespace-nowrap`}>{job.trip?.trip_no ?? <span className="text-slate-400">Unassigned</span>}</td>
-            </tr>
+    <>
+      <TableTitle actions={(
+        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium" role="group" aria-label="Group jobs by">
+          <span className="px-2 py-1 text-slate-500">Group by</span>
+          {GROUPINGS.map((g) => (
+            <button key={g.value} type="button" onClick={() => setGrouping(g.value)} aria-pressed={grouping === g.value}
+              className={`rounded-md px-2.5 py-1 transition ${grouping === g.value ? 'bg-white text-brand-700 shadow-xs ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-800'}`}>
+              {g.label}
+            </button>
           ))}
-          {(query.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="No jobs scheduled for this date." /></td></tr>}
-        </tbody>
-      </table>
-    </div>
+        </div>
+      )}>
+        All jobs for {date}
+      </TableTitle>
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
+        <input className={inputCls} style={{ width: 260 }} placeholder="Search invoice or customer" value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1) }} aria-label="Search jobs" />
+        <div className="flex flex-wrap gap-1.5">
+          {chip('', 'All', allJobs.length)}
+          {Object.entries(counts).map(([value, count]) => chip(value, statusLabel(value), count))}
+        </div>
+      </div>
+
+      {query.isLoading ? <Loading /> : (
+        <div className={`${tableScrollCls} transition-opacity ${query.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={query.isFetching}>
+          <table className="w-full text-sm">
+            <thead className={stickyHeadCls}>
+              <tr>
+                <th className={thCls}>Invoice</th>
+                {showCustomerColumn && <th className={thCls}>Customer</th>}
+                {showCustomerColumn && <th className={thCls}>Zone</th>}
+                <th className={thCls}>Type</th>
+                <th className={thCls}>Status</th>
+                <th className={thNumCls}>Attempt</th>
+                <th className={thNumCls}>Cartons</th>
+                <th className={thNumCls}>Weight</th>
+                {showTripColumn && <th className={thCls}>Trip</th>}
+              </tr>
+            </thead>
+            {groups.map((group) => {
+              const isCollapsed = collapsed.has(group.key)
+              const unassigned = grouping === 'trip' && group.trip === null
+              return (
+                <tbody key={group.key}>
+                  {showGroupRows && (
+                    <tr className={`border-t border-slate-200 ${unassigned ? 'bg-orange-50' : 'bg-slate-50/80'}`}>
+                      <td colSpan={columnCount} className="px-4 py-0 first:pl-5">
+                        <button type="button" onClick={() => toggle(group.key)} aria-expanded={!isCollapsed}
+                          className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-left">
+                          <Icon name="chevronDown" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} />
+                          <span className={`font-semibold ${unassigned ? 'text-orange-800' : 'text-slate-900'}`}>{group.title}</span>
+                          {group.trip?.truck && <span className="text-slate-600">🚚 {group.trip.truck.plate_no}</span>}
+                          {group.trip && <span className="text-slate-600">{group.trip.driver?.name ?? 'No driver'}</span>}
+                          {group.trip?.status && <Badge value={group.trip.status}>{statusLabel(group.trip.status)}</Badge>}
+                          <span className="ml-auto text-xs tabular-nums text-slate-500">
+                            {group.jobs.length} job{group.jobs.length === 1 ? '' : 's'} · {num(group.cartons, 1)} ctn · {num(group.kg, 1)} kg
+                          </span>
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {!isCollapsed && group.jobs.map((job) => (
+                    <tr key={job.id} className={`${rowCls} hover:bg-slate-50/60`}>
+                      <td className={`${tdCls} py-2! ${showGroupRows ? 'pl-11!' : ''}`}>
+                        <span className="font-medium tabular-nums text-slate-900">{job.invoice?.invoice_no ?? '—'}</span>
+                      </td>
+                      {showCustomerColumn && <td className={`${tdCls} py-2!`}>{job.invoice?.customer?.name ?? '—'}</td>}
+                      {showCustomerColumn && <td className={`${tdCls} py-2!`}>{job.invoice?.address?.zone?.name ?? '—'}</td>}
+                      <td className={`${tdCls} py-2!`}><Badge value={job.delivery_type} /></td>
+                      <td className={`${tdCls} py-2!`}><Badge value={job.status}>{statusLabel(job.status)}</Badge></td>
+                      <td className={`${tdNumCls} py-2! ${job.attempt_no > 1 ? 'font-semibold text-amber-700' : 'text-slate-400'}`}>{job.attempt_no ?? 1}</td>
+                      <td className={`${tdNumCls} py-2!`}>{num(job.total_cartons, 1)} ctn</td>
+                      <td className={`${tdNumCls} py-2!`}>{num(job.total_kg, 1)} kg</td>
+                      {showTripColumn && (
+                        <td className={`${tdCls} whitespace-nowrap py-2!`}>
+                          {job.trip
+                            ? <Link className="text-brand-700 hover:underline" to={`/app/trips?trip=${job.trip.id}`}>{job.trip.trip_no}</Link>
+                            : <span className="text-orange-700">Not on a trip</span>}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              )
+            })}
+            {jobs.length === 0 && (
+              <tbody><tr><td className={tdCls} colSpan={columnCount}><Empty text={allJobs.length ? 'No jobs with this status.' : 'No jobs scheduled for this date.'} /></td></tr></tbody>
+            )}
+          </table>
+        </div>
+      )}
+      {(query.data?.meta?.last_page ?? 1) > 1 && <Pagination meta={query.data?.meta} onPage={setPage} />}
+    </>
   )
 }

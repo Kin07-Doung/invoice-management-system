@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { api, fetchList, fetchOne } from '../../lib/api'
 import { toast } from '../../lib/toast'
+import { statusLabel } from '../../lib/jobGroups'
 import { useAuth } from '../../context/AuthContext'
+import { DateFilter } from '../../components/DateFilter'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  LoadMeter, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowSelectedCls, strongCls, subCls, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
+  LoadMeter, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowSelectedCls, strongCls, subCls, tdCls, btnRow, btnRowPrimary, tdNumCls, thCls, thNumCls, todayLocal,
 } from '../../components/ui'
 
 const TRIP_STATUSES = ['', 'PLANNED', 'APPROVED', 'LOADING', 'ON_ROAD', 'COMPLETED', 'CLOSED', 'CANCELLED']
@@ -116,7 +119,7 @@ export default function TripsPage() {
         subtitle="Review planned trips, adjust truck/driver, approve for loading, and print warehouse documents."
         actions={(
           <>
-            <input type="date" className={inputCls} style={{ width: 170 }} value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} />
+            <DateFilter value={date} onChange={(d) => { setDate(d); setPage(1) }} label="Trip date" />
             <select className={inputCls} style={{ width: 150 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}>
               <option value="">All lanes</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
             </select>
@@ -131,20 +134,22 @@ export default function TripsPage() {
         {listQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Load vs capacity</th><th className={thCls}>Status</th></tr></thead>
+              <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Date</th><th className={thCls}>Type</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Cartons vs capacity</th><th className={thNumCls}>Weight vs capacity</th><th className={thCls}>Status</th></tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((tr: any) => (
                   <tr key={tr.id} onClick={() => openTrip(tr.id)} className={`${rowClickCls} ${selectedId === tr.id ? rowSelectedCls : ''}`}>
-                    <td className={tdCls}><span className={strongCls}>{tr.trip_no}</span><div className={subCls}>{tr.trip_date}</div></td>
+                    <td className={tdCls}><span className={strongCls}>{tr.trip_no}</span></td>
+                    <td className={tdCls}>{tr.trip_date}</td>
                     <td className={tdCls}><Badge value={tr.delivery_type} /></td>
-                    <td className={tdCls}>{tr.truck?.plate_no ?? '—'}<div className={subCls}>{tr.truck?.truck_type}</div></td>
+                    <td className={tdCls}>{tr.truck?.plate_no ?? '—'}</td>
                     <td className={tdCls}>{tr.driver?.name ?? '—'}</td>
                     <td className={tdNumCls}>{tr.stops_count ?? '—'}</td>
-                    <td className={tdNumCls}><LoadMeter used={tr.planned_cartons} capacity={tr.capacity_cartons} label={`${num(tr.planned_cartons)} / ${num(tr.capacity_cartons)} ctn`} /><div className={subCls}>{num(tr.planned_kg, 2)} / {num(tr.capacity_kg, 2)} kg</div></td>
+                    <td className={tdNumCls}><LoadMeter used={tr.planned_cartons} capacity={tr.capacity_cartons} label={`${num(tr.planned_cartons)} / ${num(tr.capacity_cartons)} ctn`} /></td>
+                    <td className={tdNumCls}><LoadMeter used={tr.planned_kg} capacity={tr.capacity_kg} label={`${num(tr.planned_kg, 2)} / ${num(tr.capacity_kg, 2)} kg`} /></td>
                     <td className={tdCls}><Badge value={tr.status} /></td>
                   </tr>
                 ))}
-                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="No trips match. Run planning first." /></td></tr>}
+                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={9}><Empty text="No trips match. Run planning first." /></td></tr>}
               </tbody>
             </table>
           </div>
@@ -159,13 +164,6 @@ export default function TripsPage() {
             <>
               <p>{trip.trip_date} · {trip.stops?.length ?? 0} stop(s) · {num(trip.planned_cartons)} cartons · {num(trip.planned_kg, 2)} kg</p>
               <p className="text-xs text-slate-400">Truck capacity used: cartons {pct(trip.cartons_pct)} · kg {pct(trip.kg_pct)}</p>
-            </>
-          )}
-          actions={trip && (
-            <>
-              <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/trip-sheet.pdf`} target="_blank" rel="noreferrer">Trip sheet</a>
-              <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/pick-list.pdf`} target="_blank" rel="noreferrer">Pick list</a>
-              <a className={btnSecondary} href={`/api/v1/trips/${trip.id}/loading-list.pdf`} target="_blank" rel="noreferrer">Loading list</a>
             </>
           )}
           closeOnBackdrop={false}
@@ -194,50 +192,31 @@ export default function TripsPage() {
                   <input className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={!can('planning.manage')} />
                 </div>
                 <div className="flex flex-wrap items-end gap-2 md:col-span-4">
-                  {can('planning.manage') && <button className={btnSecondary} disabled={updateMutation.isPending} onClick={() => updateMutation.mutate()}>Save assignment</button>}
-                  {can('planning.manage') && trip.status === 'PLANNED' && <button className={btnPrimary} disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('approve')}>Approve trip</button>}
-                  {can('warehouse.manage') && trip.status === 'APPROVED' && <button className={btnPrimary} disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('picked')}>Mark picked</button>}
-                  {can('warehouse.manage') && trip.status === 'LOADING' && <button className={btnPrimary} disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('loaded')}>Mark loaded</button>}
+                  {can('planning.manage') && <button className={btnSecondary} disabled={updateMutation.isPending} onClick={() => updateMutation.mutate()}><Icon name="save" className="h-4 w-4 shrink-0" />Save assignment</button>}
+                  {can('planning.manage') && trip.status === 'PLANNED' && <button className={btnPrimary} disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('approve')}><Icon name="check" className="h-4 w-4 shrink-0" />Approve trip</button>}
+                  {can('warehouse.manage') && trip.status === 'APPROVED' && <button className={btnPrimary} disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('picked')}><Icon name="package" className="h-4 w-4 shrink-0" />Mark picked</button>}
+                  {can('warehouse.manage') && trip.status === 'LOADING' && <button className={btnPrimary} disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('loaded')}><Icon name="truck" className="h-4 w-4 shrink-0" />Mark loaded</button>}
                   {can('planning.manage') && ['PLANNED', 'APPROVED'].includes(trip.status) && (
-                    <button className={btnDanger} disabled={actionMutation.isPending} onClick={() => { if (window.confirm('Cancel this trip? Its jobs return to the plannable pool.')) actionMutation.mutate('cancel') }}>Cancel trip</button>
+                    <button className={btnDanger} disabled={actionMutation.isPending} onClick={() => { if (window.confirm('Cancel this trip? Its jobs return to the plannable pool.')) actionMutation.mutate('cancel') }}><Icon name="xCircle" className="h-4 w-4 shrink-0" />Cancel trip</button>
                   )}
                 </div>
               </div>
 
-              <h3 className="mt-6 font-semibold">Stops</h3>
-              <div className="mt-2 space-y-3">
+              <div className="mt-6 flex items-baseline justify-between gap-2">
+                <h3 className="text-base font-bold text-slate-900">Stops <span className="font-medium text-slate-500">({trip.stops?.length ?? 0})</span></h3>
+                <span className="text-[13px] text-slate-500">In delivery order</span>
+              </div>
+              <div className="mt-3 space-y-4">
                 {(trip.stops ?? []).map((stop: any) => (
-                  <div key={stop.id} className="rounded-lg border border-slate-200 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm"><strong>#{stop.stop_sequence} {stop.customer?.name ?? 'Customer'}</strong> <Badge value={stop.status} /></p>
-                      <span className="text-xs text-slate-500">{stop.address?.zone?.name ?? ''} · {stop.address?.address_text ?? ''}</span>
-                    </div>
-                    <div className="mt-2 space-y-1">
-                      {(stop.jobs ?? []).map((job: any) => (
-                        <div key={job.id} className="flex flex-wrap items-center gap-2 rounded bg-slate-50 px-2 py-1 text-sm">
-                          <Badge value={job.delivery_type} />
-                          <span>{job.invoice?.invoice_no}</span><Badge value={job.status} />
-                          <span className="text-slate-500">{num(job.total_cartons)} ctn · {num(job.total_kg, 2)} kg · {money(job.invoice?.amount)}</span>
-                          {can('planning.manage') && (
-                            <MoveJobControls
-                              targets={moveTargets}
-                              disabled={moveJobMutation.isPending}
-                              onMove={(toTripId) => moveJobMutation.mutate({ stopId: stop.id, jobId: job.id, toTripId })}
-                            />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    {can('planning.manage') && (
-                      <div className="mt-2">
-                        <MoveStopControls
-                          targets={moveTargets}
-                          disabled={moveStopMutation.isPending}
-                          onMove={(toTripId) => moveStopMutation.mutate({ stopId: stop.id, toTripId })}
-                        />
-                      </div>
-                    )}
-                  </div>
+                  <StopCard
+                    key={stop.id}
+                    stop={stop}
+                    canMove={can('planning.manage')}
+                    targets={moveTargets}
+                    moving={moveJobMutation.isPending || moveStopMutation.isPending}
+                    onMoveJob={(jobId, toTripId) => moveJobMutation.mutate({ stopId: stop.id, jobId, toTripId })}
+                    onMoveStop={(toTripId) => moveStopMutation.mutate({ stopId: stop.id, toTripId })}
+                  />
                 ))}
                 {(trip.stops ?? []).length === 0 && <Empty text="This trip has no stops." />}
               </div>
@@ -249,29 +228,132 @@ export default function TripsPage() {
   )
 }
 
-function MoveStopControls({ targets, disabled, onMove }: { targets: any[]; disabled: boolean; onMove: (toTripId: number) => void }) {
-  const [toTripId, setToTripId] = useState('')
+const tripOption = (tr: any) => [tr.trip_no, TYPE_NAMES[tr.delivery_type] ?? tr.delivery_type, tr.truck?.plate_no].filter(Boolean).join(' · ')
+const TYPE_NAMES: Record<string, string> = { F: 'Frozen', C: 'Chill', N: 'Dry' }
+
+/** One stop: customer header with totals, then its invoices as a table. */
+function StopCard({ stop, canMove, targets, moving, onMoveJob, onMoveStop }: {
+  stop: any; canMove: boolean; targets: any[]; moving: boolean
+  onMoveJob: (jobId: number, toTripId: number) => void; onMoveStop: (toTripId: number) => void
+}) {
+  const jobs: any[] = stop.jobs ?? []
+  const cartons = jobs.reduce((sum, j) => sum + Number(j.total_cartons || 0), 0)
+  const kg = jobs.reduce((sum, j) => sum + Number(j.total_kg || 0), 0)
+  const amount = jobs.reduce((sum, j) => sum + Number(j.invoice?.amount || 0), 0)
+  const address = [stop.address?.zone?.name, stop.address?.address_text].filter(Boolean).join(' · ')
+  const [movingJobId, setMovingJobId] = useState<number | null>(null)
+  const columns = canMove ? 7 : 6
+
   return (
-    <span className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-slate-500">Move whole stop to:</span>
-      <select className={inputCls} style={{ width: 220 }} value={toTripId} onChange={(e) => setToTripId(e.target.value)}>
-        <option value="">Select trip…</option>
-        {targets.map((tr: any) => <option key={tr.id} value={tr.id}>{tr.trip_no} · {tr.delivery_type} · {tr.truck?.plate_no ?? ''}</option>)}
-      </select>
-      <button className={btnSecondary} disabled={disabled || !toTripId} onClick={() => onMove(Number(toTripId))}>Move stop</button>
-    </span>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-start gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">{stop.stop_sequence}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-base font-bold text-slate-900">{stop.customer?.name ?? 'Customer'}</p>
+            <Badge value={stop.status}>{statusLabel(stop.status)}</Badge>
+          </div>
+          {address && <p className={subCls}>{address}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-[13px] text-slate-600">
+            <strong className="text-slate-900">{jobs.length}</strong> invoice{jobs.length === 1 ? '' : 's'} · {num(cartons)} ctn · {num(kg, 2)} kg · <strong className="text-slate-900">{money(amount)}</strong>
+          </p>
+          {canMove && <MovePicker label="Move whole stop" targets={targets} disabled={moving} onMove={onMoveStop} />}
+        </div>
+      </div>
+      {jobs.length > 0 ? (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] table-fixed">
+            <colgroup>
+              <col />
+              <col className="w-28" />
+              <col className="w-36" />
+              <col className="w-24" />
+              <col className="w-28" />
+              <col className="w-28" />
+              {canMove && <col className="w-28" />}
+            </colgroup>
+            <thead>
+              <tr>
+                <th className={thCls}>Invoice</th>
+                <th className={thCls}>Type</th>
+                <th className={thCls}>Status</th>
+                <th className={thNumCls}>Cartons</th>
+                <th className={thNumCls}>Weight</th>
+                <th className={thNumCls}>Amount</th>
+                {canMove && <th className={`${thCls} text-right`}><span className="sr-only">Move</span></th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {jobs.map((job: any) => (
+                <Fragment key={job.id}>
+                  <tr className={movingJobId === job.id ? 'bg-brand-50/60' : 'hover:bg-slate-50/70'}>
+                    <td className={`${tdCls} truncate font-semibold text-slate-900`}>{job.invoice?.invoice_no ?? '—'}</td>
+                    <td className={tdCls}><Badge value={job.delivery_type} /></td>
+                    <td className={tdCls}><Badge value={job.status}>{statusLabel(job.status)}</Badge></td>
+                    <td className={tdNumCls}>{num(job.total_cartons)}</td>
+                    <td className={tdNumCls}>{num(job.total_kg, 2)} kg</td>
+                    <td className={`${tdNumCls} font-semibold text-slate-900`}>{money(job.invoice?.amount)}</td>
+                    {canMove && (
+                      <td className={`${tdCls} text-right`}>
+                        <button
+                          type="button" className={btnRow}
+                          disabled={moving || targets.length === 0 || movingJobId === job.id}
+                          title={targets.length === 0 ? 'No other trip to move to' : undefined}
+                          onClick={() => setMovingJobId(job.id)}
+                        ><Icon name="arrowRight" className="h-4 w-4 shrink-0" />Move</button>
+                      </td>
+                    )}
+                  </tr>
+                  {movingJobId === job.id && (
+                    <tr className="bg-brand-50/60">
+                      <td colSpan={columns} className="px-5 pb-3 pt-0">
+                        <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-slate-700">
+                          <span>Move <strong className="text-slate-900">{job.invoice?.invoice_no}</strong> to</span>
+                          <TripPicker
+                            targets={targets} disabled={moving}
+                            onMove={(toTripId) => { onMoveJob(job.id, toTripId); setMovingJobId(null) }}
+                            onCancel={() => setMovingJobId(null)}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="px-4 py-3 text-sm text-slate-500">No invoices at this stop.</p>}
+    </div>
   )
 }
 
-function MoveJobControls({ targets, disabled, onMove }: { targets: any[]; disabled: boolean; onMove: (toTripId: number) => void }) {
+/** A small "Move" button; the trip picker only appears after it is clicked. */
+function MovePicker({ label, targets, disabled, onMove }: { label: string; targets: any[]; disabled: boolean; onMove: (toTripId: number) => void }) {
+  const [open, setOpen] = useState(false)
+  if (!open) {
+    return (
+      <button type="button" className={btnRow} disabled={disabled || targets.length === 0} title={targets.length === 0 ? 'No other trip to move to' : undefined} onClick={() => setOpen(true)}>
+        <Icon name="arrowRight" className="h-4 w-4 shrink-0" />{label}
+      </button>
+    )
+  }
+  return <TripPicker targets={targets} disabled={disabled} onMove={(toTripId) => { onMove(toTripId); setOpen(false) }} onCancel={() => setOpen(false)} />
+}
+
+/** Choose another trip, then confirm with Move. */
+function TripPicker({ targets, disabled, onMove, onCancel }: { targets: any[]; disabled: boolean; onMove: (toTripId: number) => void; onCancel: () => void }) {
   const [toTripId, setToTripId] = useState('')
   return (
-    <span className="ml-auto flex items-center gap-1">
-      <select className={inputCls} style={{ width: 170 }} value={toTripId} onChange={(e) => setToTripId(e.target.value)}>
-        <option value="">Move to trip…</option>
-        {targets.map((tr: any) => <option key={tr.id} value={tr.id}>{tr.trip_no} ({tr.delivery_type})</option>)}
+    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+      <select autoFocus className={`${inputCls} h-8 w-64! max-w-full py-1!`} value={toTripId} onChange={(e) => setToTripId(e.target.value)} aria-label="Move to which trip">
+        <option value="">Choose a trip…</option>
+        {targets.map((tr: any) => <option key={tr.id} value={tr.id}>{tripOption(tr)}</option>)}
       </select>
-      <button className={btnSecondary} disabled={disabled || !toTripId} onClick={() => onMove(Number(toTripId))}>Move</button>
+      <button type="button" className={btnRowPrimary} disabled={disabled || !toTripId} onClick={() => onMove(Number(toTripId))}><Icon name="arrowRight" className="h-4 w-4 shrink-0" />Move</button>
+      <button type="button" className={btnRow} onClick={onCancel}><Icon name="close" className="h-4 w-4 shrink-0" />Cancel</button>
     </span>
   )
 }

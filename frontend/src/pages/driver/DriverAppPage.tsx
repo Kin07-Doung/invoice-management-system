@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Icon } from '../../components/Icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiErrorMessage, ensureCsrf, fetchList, getDriverToken, setDriverToken } from '../../lib/api'
 import { compressPhoto } from '../../lib/driverMedia'
@@ -175,7 +176,7 @@ export default function DriverAppPage() {
               <input id="driver-pass" type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
             </div>
             {loginError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{loginError}</div>}
-            <button type="submit" className={`${btnPrimary} w-full`} disabled={loginBusy}>{loginBusy ? 'Signing in…' : 'Sign in'}</button>
+            <button type="submit" className={`${btnPrimary} w-full`} disabled={loginBusy}><Icon name="login" className="h-4 w-4 shrink-0" />{loginBusy ? 'Signing in…' : 'Sign in'}</button>
           </form>
           {import.meta.env.DEV && <p className="mt-4 text-xs text-slate-400">Local demo: driver1@ckb.local / password</p>}
         </Card>
@@ -195,8 +196,8 @@ export default function DriverAppPage() {
             </div>
           </div>
           <div className="flex shrink-0 gap-2">
-            <button className="rounded-md bg-white/10 px-3 py-2 text-sm hover:bg-white/20" onClick={() => void queryClient.invalidateQueries({ queryKey: ['driver-trips-today'] })}>Refresh</button>
-            <button className="rounded-md bg-white/10 px-3 py-2 text-sm hover:bg-white/20" onClick={onLogout}>Log out</button>
+            <button className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-2 text-sm hover:bg-white/20" onClick={() => void queryClient.invalidateQueries({ queryKey: ['driver-trips-today'] })}><Icon name="refresh" className="h-4 w-4 shrink-0" />Refresh</button>
+            <button className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-2 text-sm hover:bg-white/20" onClick={onLogout}><Icon name="logout" className="h-4 w-4 shrink-0" />Log out</button>
           </div>
         </div>
       </header>
@@ -210,7 +211,7 @@ export default function DriverAppPage() {
       {syncMessage && (
         <div className="mb-3 flex items-start justify-between gap-2 rounded-lg bg-leaf-50 px-3 py-2 text-sm text-leaf-800">
           <span>{syncMessage}</span>
-          <button className="text-xs font-medium" onClick={() => setSyncMessage('')}>Dismiss</button>
+          <button className="inline-flex items-center gap-1 text-xs font-medium" onClick={() => setSyncMessage('')}><Icon name="close" className="h-3.5 w-3.5 shrink-0" />Dismiss</button>
         </div>
       )}
       <ErrorBox error={tripsQuery.error} />
@@ -300,7 +301,7 @@ function TripRunner({ trip, onChanged }: { trip: any; onChanged: () => void }) {
               <label className={labelCls} htmlFor={`temp-${trip.id}`}>Temp at loading (°C)</label>
               <input id={`temp-${trip.id}`} className={inputCls} style={{ width: 150 }} type="number" step="any" min={-40} max={40} value={temp} onChange={(e) => setTemp(e.target.value)} placeholder="e.g. -18" />
             </div>
-            <button type="submit" className={btnPrimary} disabled={busy}>{busy ? 'Starting…' : 'Start trip'}</button>
+            <button type="submit" className={btnPrimary} disabled={busy}><Icon name="play" className="h-4 w-4 shrink-0" />{busy ? 'Starting…' : 'Start trip'}</button>
           </form>
         )}
         <ErrorBox error={error ? new Error(error) : null} />
@@ -532,13 +533,13 @@ function StopCard({ stop, tripStatus, onChanged }: { stop: any; tripStatus: stri
       </div>
 
       <div className="mt-2 flex flex-wrap gap-2">
-        {mapsUrl && <a className={btnSecondary} href={mapsUrl} target="_blank" rel="noreferrer">Open in Maps</a>}
-        {customerPhone && <a className={btnSecondary} href={`tel:${customerPhone.replace(/[^\d+]/g, '')}`}>Call {customerPhone}</a>}
+        {mapsUrl && <a className={btnSecondary} href={mapsUrl} target="_blank" rel="noreferrer"><Icon name="mapPin" className="h-4 w-4 shrink-0" />Open in Maps</a>}
+        {customerPhone && <a className={btnSecondary} href={`tel:${customerPhone.replace(/[^\d+]/g, '')}`}><Icon name="call" className="h-4 w-4 shrink-0" />Call {customerPhone}</a>}
         {!done && stop.status === 'PENDING' && tripStatus === 'ON_ROAD' && (
-          <button type="button" className={btnPrimary} disabled={busy !== ''} onClick={arrive}>{busy === 'arrive' ? 'Recording…' : 'I arrived'}</button>
+          <button type="button" className={btnPrimary} disabled={busy !== ''} onClick={arrive}><Icon name="mapPin" className="h-4 w-4 shrink-0" />{busy === 'arrive' ? 'Recording…' : 'I arrived'}</button>
         )}
         {!done && (
-          <button type="button" className={btnSecondary} disabled={busy !== ''} onClick={captureGps}>Capture GPS</button>
+          <button type="button" className={btnSecondary} disabled={busy !== ''} onClick={captureGps}><Icon name="locate" className="h-4 w-4 shrink-0" />Capture GPS</button>
         )}
       </div>
       {gps && <p className="mt-1 text-xs text-slate-400">GPS: {gps.lat.toFixed(6)}, {gps.lng.toFixed(6)}</p>}
@@ -685,7 +686,7 @@ function StopCard({ stop, tripStatus, onChanged }: { stop: any; tripStatus: stri
             </div>
           </div>
           <button type="submit" className={`${btnPrimary} w-full py-3`} disabled={busy !== ''}>
-            {busy === 'complete' ? 'Saving…' : 'Complete stop'}
+            <Icon name="check" className="h-4 w-4 shrink-0" />{busy === 'complete' ? 'Saving…' : 'Complete stop'}
           </button>
         </form>
       )}

@@ -7,20 +7,29 @@ import { CustomFieldInput, ManageColumnsButton } from '../../components/CustomCo
 import { arrangeColumns, formatCustomValue, useCustomColumns, type CustomColumn, type CustomValues } from '../../lib/customColumns'
 import { useAuth } from '../../context/AuthContext'
 import { useTableState } from '../../lib/tableState'
+import { Icon } from '../../components/Icon'
+import { DateRangeFilter } from '../../components/DateFilter'
+import { rangeLabel } from '../../lib/dates'
+import { statusLabel } from '../../lib/jobGroups'
 import {
   Badge, btnDanger, btnDangerSolid, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, money, num,
-  PageHeader, Pagination, rowCls, rowClickCls, rowSelectedCls, SortHeader, stickyHeadCls, strongCls, subCls, tableScrollCls, tdCls, tdNumCls, thCls, thNumCls,
+  PageHeader, Pagination, rowCls, rowClickCls, rowSelectedCls, SortHeader, stickyHeadCls, strongCls, tableScrollCls, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
 } from '../../components/ui'
+
+/** Compact filter control: same height for every box so the bar reads as one row. */
+const filterCls = 'h-9 shrink-0 rounded-lg border border-slate-300 bg-white pl-3 pr-2 text-sm text-slate-700 shadow-xs hover:border-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15'
 
 const STATUSES = ['', 'UPLOADED', 'SCHEDULED', 'ON_TRIP', 'DELIVERED', 'PARTIAL', 'FAILED', 'INVOICE_RETURNED', 'PAID', 'CLOSED', 'CANCELLED']
 
 /** Columns the list has from the start; an admin can rename, hide and move them. */
 const COLUMNS: Array<{ key: string; label: string; nowrap?: boolean; numeric?: boolean; sortable?: boolean; render: (inv: any) => ReactNode }> = [
-  { key: 'invoice_no', label: 'Invoice', nowrap: true, sortable: true, render: (inv) => <><span className={strongCls}>{inv.invoice_no}</span><div className={subCls}>Deliver {inv.delivery_date ?? '—'}</div></> },
+  { key: 'invoice_no', label: 'Invoice', nowrap: true, sortable: true, render: (inv) => <span className={strongCls}>{inv.invoice_no}</span> },
   { key: 'invoice_date', label: 'Date', nowrap: true, sortable: true, render: (inv) => inv.invoice_date },
-  { key: 'customer', label: 'Customer', render: (inv) => {
+  { key: 'delivery_date', label: 'Delivery date', nowrap: true, render: (inv) => inv.delivery_date ?? '—' },
+  { key: 'customer', label: 'Customer', render: (inv) => <div className="max-w-60 truncate text-slate-900" title={inv.customer?.name}>{inv.customer?.name ?? '—'}</div> },
+  { key: 'address', label: 'Address', render: (inv) => {
     const address = inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''
-    return <div className="min-w-48 max-w-72"><div className="truncate text-slate-900" title={inv.customer?.name}>{inv.customer?.name ?? '—'}</div>{address && <div className={`${subCls} truncate`} title={address}>{address}</div>}</div>
+    return <div className="max-w-64 truncate" title={address}>{address || '—'}</div>
   } },
   { key: 'zone', label: 'Zone', render: (inv) => inv.address?.zone?.name ?? '—' },
   { key: 'amount', label: 'Amount', numeric: true, sortable: true, render: (inv) => money(inv.amount) },
@@ -43,8 +52,11 @@ export default function InvoicesPage() {
   const [terms, setTerms] = useState('')
   const [type, setType] = useState('')
   const [zoneId, setZoneId] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  // Opens on today's invoices; the date boxes always show which dates are listed.
+  const [from, setFrom] = useState(todayLocal())
+  const [to, setTo] = useState(todayLocal())
+  const today = todayLocal()
+  const isToday = from === today && to === today
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [askingCancel, setAskingCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -58,7 +70,7 @@ export default function InvoicesPage() {
     queryFn: () => fetchList<any>('/api/v1/invoices', {
       ...table.params, search: search || undefined, status: status || undefined,
       payment_terms: terms || undefined, delivery_type: type || undefined,
-      zone_id: zoneId || undefined, date_from: from || undefined, date_to: to || undefined,
+      zone_id: zoneId || undefined, date_from: from, date_to: to,
     }),
     // Keep showing the current rows (dimmed) while the next page or sort loads, instead of a spinner.
     placeholderData: keepPreviousData,
@@ -97,28 +109,42 @@ export default function InvoicesPage() {
       <ErrorBox error={listQuery.error ?? customError} />
 
       <Card className="mb-6 p-3">
-        <div className="flex flex-wrap gap-2">
-          <input className={inputCls} style={{ width: 220 }} placeholder="Search invoice / customer" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
-          <select className={inputCls} style={{ width: 170 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
-            {STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'All statuses' : s.replaceAll('_', ' ')}</option>)}
+        {/* One row on wide screens; wraps only when the screen is too narrow. */}
+        <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+          <div className="relative min-w-40 flex-[2] xl:min-w-28">
+            <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input className={`${filterCls} w-full pl-9!`} placeholder="Search invoice or customer" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} aria-label="Search invoices" />
+          </div>
+          <select className={`${filterCls} ${status ? '' : 'text-slate-500!'} w-36 xl:w-auto xl:min-w-0 xl:flex-1`} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
+            {STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'Status' : statusLabel(s)}</option>)}
           </select>
-          <select className={inputCls} style={{ width: 150 }} value={terms} onChange={(e) => { setTerms(e.target.value); setPage(1) }}>
-            <option value="">COD + Credit</option><option value="COD">COD</option><option value="CREDIT">Credit</option>
+          <select className={`${filterCls} ${terms ? '' : 'text-slate-500!'} w-32 xl:w-auto xl:min-w-0 xl:flex-1`} value={terms} onChange={(e) => { setTerms(e.target.value); setPage(1) }} aria-label="Payment">
+            <option value="">Terms</option><option value="COD">Cash (COD)</option><option value="CREDIT">Credit</option>
           </select>
-          <select className={inputCls} style={{ width: 140 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}>
-            <option value="">All types</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
+          <select className={`${filterCls} ${type ? '' : 'text-slate-500!'} w-28 xl:w-auto xl:min-w-0 xl:flex-1`} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }} aria-label="Type">
+            <option value="">Type</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
           </select>
-          <select className={inputCls} style={{ width: 180 }} value={zoneId} onChange={(e) => { setZoneId(e.target.value); setPage(1) }}>
-            <option value="">All zones</option>
+          <select className={`${filterCls} ${zoneId ? '' : 'text-slate-500!'} w-32 xl:w-auto xl:min-w-0 xl:flex-1`} value={zoneId} onChange={(e) => { setZoneId(e.target.value); setPage(1) }} aria-label="Zone">
+            <option value="">Zone</option>
             {(zonesQuery.data?.items ?? []).map((z: any) => <option key={z.id} value={z.id}>{z.name}</option>)}
           </select>
-          <input type="date" className={inputCls} style={{ width: 160 }} value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} />
-          <span className="self-center text-sm text-slate-400">to</span>
-          <input type="date" className={inputCls} style={{ width: 160 }} value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} />
+          <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); setPage(1) }} />
+          {(search || status || terms || type || zoneId || !isToday) && (
+            <button type="button" className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-brand-700 hover:bg-brand-50"
+              onClick={() => { setSearch(''); setStatus(''); setTerms(''); setType(''); setZoneId(''); setFrom(today); setTo(today); setPage(1) }}>
+              <Icon name="close" className="h-4 w-4 shrink-0" />Clear
+            </button>
+          )}
         </div>
       </Card>
 
       <Card className="mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          <p className="text-[15px] text-slate-700">
+            Invoices dated <strong className="text-slate-900">{rangeLabel(from, to)}</strong>
+            {listQuery.data?.meta && <span className="text-slate-500"> · {listQuery.data.meta.total} invoice{listQuery.data.meta.total === 1 ? '' : 's'}</span>}
+          </p>
+        </div>
         {listQuery.isLoading ? <Loading /> : (
           <div className={`${tableScrollCls} transition-opacity ${listQuery.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={listQuery.isFetching}>
             <table className="w-full">
@@ -149,7 +175,7 @@ export default function InvoicesPage() {
           actions={invoice && (
             <>
               <Badge value={invoice.status} />
-              {cancellable && !askingCancel && <button className={btnDanger} onClick={() => setAskingCancel(true)}>Cancel invoice</button>}
+              {cancellable && !askingCancel && <button className={btnDanger} onClick={() => setAskingCancel(true)}><Icon name="xCircle" className="h-4 w-4 shrink-0" />Cancel invoice</button>}
             </>
           )}
           onClose={() => setSelectedId(null)}
@@ -164,8 +190,8 @@ export default function InvoicesPage() {
               <label className={`${labelCls} mt-3`} htmlFor="cancel-reason">Reason (optional)</label>
               <input id="cancel-reason" className={inputCls} maxLength={500} autoFocus value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="submit" className={btnDangerSolid} disabled={cancelMutation.isPending}>{cancelMutation.isPending ? 'Cancelling…' : 'Yes, cancel invoice'}</button>
-                <button type="button" className={btnSecondary} disabled={cancelMutation.isPending} onClick={() => setAskingCancel(false)}>Keep invoice</button>
+                <button type="submit" className={btnDangerSolid} disabled={cancelMutation.isPending}><Icon name="xCircle" className="h-4 w-4 shrink-0" />{cancelMutation.isPending ? 'Cancelling…' : 'Yes, cancel invoice'}</button>
+                <button type="button" className={btnSecondary} disabled={cancelMutation.isPending} onClick={() => setAskingCancel(false)}><Icon name="undo" className="h-4 w-4 shrink-0" />Keep invoice</button>
               </div>
             </form>
           )}
@@ -175,12 +201,14 @@ export default function InvoicesPage() {
               <h3 className="font-semibold">Lines</h3>
               <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full">
-                  <thead><tr><th className={thNumCls}>#</th><th className={thCls}>Product</th><th className={thCls}>Type</th><th className={thNumCls}>Qty</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Kg</th><th className={thNumCls}>Amount</th></tr></thead>
+                  <thead><tr><th className={thNumCls}>#</th><th className={thCls}>Product</th><th className={thCls}>Item code</th><th className={thCls}>Unit</th><th className={thCls}>Type</th><th className={thNumCls}>Qty</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Kg</th><th className={thNumCls}>Amount</th></tr></thead>
                   <tbody>
                     {(invoice.lines ?? []).map((l: any) => (
                       <tr key={l.id} className={rowCls}>
                         <td className={`${tdNumCls} text-slate-500`}>{l.line_no}</td>
-                        <td className={tdCls}>{l.product?.name ?? '—'}<div className={subCls}>{l.product?.item_code} · unit {l.unit}</div></td>
+                        <td className={tdCls}>{l.product?.name ?? '—'}</td>
+                        <td className={tdCls}>{l.product?.item_code ?? '—'}</td>
+                        <td className={tdCls}>{l.unit ?? '—'}</td>
                         <td className={tdCls}><Badge value={l.delivery_type} /></td>
                         <td className={tdNumCls}>{num(l.qty, 2)}</td>
                         <td className={tdNumCls}>{num(l.cartons)}</td>
@@ -202,7 +230,7 @@ export default function InvoicesPage() {
                       <Badge value={j.status} />
                       <span className="text-slate-500">Attempt {j.attempt_no} · {num(j.total_cartons)} cartons · {num(j.total_kg, 2)} kg</span>
                       {j.trip && <span className="text-slate-500">Trip {j.trip.trip_no}</span>}
-                      <button className={btnSecondary} onClick={() => window.open(`/app/board?date=${j.scheduled_date}`, '_self')}>Open board</button>
+                      <button className={btnSecondary} onClick={() => window.open(`/app/board?date=${j.scheduled_date}`, '_self')}><Icon name="board" className="h-4 w-4 shrink-0" />Open board</button>
                     </div>
                     {j.proof && <ProofOfDelivery proof={j.proof} />}
                   </div>
@@ -251,7 +279,7 @@ function InvoiceCustomFields({ invoice, columns }: { invoice: any; columns: Cust
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="font-semibold">More information</h3>
         {values === null && can('uploads.manage') && (
-          <button type="button" className={btnSecondary} onClick={() => { saveMutation.reset(); setValues({ ...invoice.custom_fields }) }}>Edit</button>
+          <button type="button" className={btnSecondary} onClick={() => { saveMutation.reset(); setValues({ ...invoice.custom_fields }) }}><Icon name="pencil" className="h-4 w-4 shrink-0" />Edit</button>
         )}
       </div>
       <ErrorBox error={saveMutation.error} />
@@ -267,8 +295,8 @@ function InvoiceCustomFields({ invoice, columns }: { invoice: any; columns: Cust
             {columns.map((c) => <CustomFieldInput key={c.key} column={c} value={values[c.key]} onChange={(v) => setValues({ ...values, [c.key]: v })} />)}
           </div>
           <div className="mt-3 flex gap-2">
-            <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
-            <button type="button" className={btnSecondary} disabled={saveMutation.isPending} onClick={() => setValues(null)}>Cancel</button>
+            <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}><Icon name="save" className="h-4 w-4 shrink-0" />{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
+            <button type="button" className={btnSecondary} disabled={saveMutation.isPending} onClick={() => setValues(null)}><Icon name="close" className="h-4 w-4 shrink-0" />Cancel</button>
           </div>
         </form>
       )}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Icon } from '../../components/Icon'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -6,6 +7,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { api } from '../../lib/api'
 import type { DeliveryMap, MapStop, MapTrip } from '../../lib/types'
+import { DateFilter } from '../../components/DateFilter'
 import { Badge, btnSecondary, Card, Empty, ErrorBox, inputCls, Loading, PageHeader, subCls, todayLocal, TRUCK_TYPE_OPTIONS } from '../../components/ui'
 
 /** The map reloads on its own this often while the page is open. */
@@ -123,13 +125,13 @@ export default function DeliveryMapPage() {
         subtitle="Where every truck is now, the stop it is going to next, and all delivery stops for the day."
         actions={(
           <>
-            <input type="date" className={inputCls} style={{ width: 170 }} value={date} onChange={(e) => { setDate(e.target.value); setSelectedId(null) }} aria-label="Delivery date" />
+            <DateFilter value={date} onChange={(d) => { setDate(d); setSelectedId(null) }} label="Delivery date" />
             <select className={inputCls} style={{ width: 150 }} value={truckType} onChange={(e) => { setTruckType(e.target.value); setSelectedId(null) }} aria-label="Truck type">
               <option value="">All types</option>
               {TRUCK_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <button type="button" className={btnSecondary} onClick={() => void query.refetch()} disabled={query.isFetching}>
-              {query.isFetching ? 'Refreshing…' : 'Refresh'}
+              <Icon name="refresh" className="h-4 w-4 shrink-0" />{query.isFetching ? 'Refreshing…' : 'Refresh'}
             </button>
           </>
         )}
@@ -145,7 +147,7 @@ export default function DeliveryMapPage() {
           {query.isLoading ? <Loading /> : (
             <ul className="flex-1 divide-y divide-slate-100 overflow-y-auto">
               {selectedId !== null && (
-                <li><button type="button" className="w-full px-4 py-2 text-left text-xs font-medium text-brand-700 hover:bg-slate-50" onClick={() => setSelectedId(null)}>← Show all trips</button></li>
+                <li><button type="button" className="flex w-full items-center gap-1 px-4 py-2 text-left text-xs font-medium text-brand-700 hover:bg-slate-50" onClick={() => setSelectedId(null)}><Icon name="chevronLeft" className="h-3.5 w-3.5 shrink-0" />Show all trips</button></li>
               )}
               {trips.map((trip) => {
                 const stale = trip.status === 'ON_ROAD' && (minutesAgo(trip.last_location?.at) ?? Infinity) > STALE_MINUTES

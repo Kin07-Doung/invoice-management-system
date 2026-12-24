@@ -6,6 +6,7 @@ import { toast } from '../../lib/toast'
 import { CustomFieldInput, ManageColumnsButton } from '../../components/CustomColumns'
 import { arrangeColumns, formatCustomValue, useCustomColumns, type CustomColumnTable } from '../../lib/customColumns'
 import { useAuth } from '../../context/AuthContext'
+import { Icon } from '../../components/Icon'
 import {
   Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, TRUCK_TYPE_LABELS, TRUCK_TYPE_OPTIONS,
   btnRow, btnRowDanger, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowCls, strongCls, Tabs, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls,
@@ -318,7 +319,7 @@ function EntitySection({ config }: { config: EntityConfig }) {
 
       {canManage && (
         <div className="mb-4 flex flex-wrap gap-2">
-          <button className={btnPrimary} onClick={() => openForm(null, defaultForm(config.fields))}>{`New ${config.label.replace(/s$/, '').toLowerCase()}`}</button>
+          <button className={btnPrimary} onClick={() => openForm(null, defaultForm(config.fields))}><Icon name="plus" className="h-4 w-4 shrink-0" />{`New ${config.label.replace(/s$/, '').toLowerCase()}`}</button>
           {config.customTable && <ManageColumnsButton table={config.customTable} label={config.label} builtIn={config.columns} />}
         </div>
       )}
@@ -334,8 +335,8 @@ function EntitySection({ config }: { config: EntityConfig }) {
               <CustomFieldInput key={c.key} column={c} value={form.custom_fields?.[c.key]} onChange={(v) => setField('custom_fields', { ...form.custom_fields, [c.key]: v })} />
             ))}
             <div className="flex items-end gap-2">
-              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
-              <button type="button" className={btnSecondary} onClick={closeForm}>Cancel</button>
+              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}><Icon name="save" className="h-4 w-4 shrink-0" />{saveMutation.isPending ? 'Saving…' : 'Save'}</button>
+              <button type="button" className={btnSecondary} onClick={closeForm}><Icon name="close" className="h-4 w-4 shrink-0" />Cancel</button>
             </div>
           </form>
         </Modal>
@@ -369,12 +370,12 @@ function EntitySection({ config }: { config: EntityConfig }) {
                     {canManage && (
                       <td className={tdActCls}>
                         <span className="inline-flex gap-1" onClick={(e) => e.stopPropagation()}>
-                          <button className={btnRow} onClick={() => startEdit(row)}>Edit</button>
+                          <button className={btnRow} onClick={() => startEdit(row)}><Icon name="pencil" className="h-4 w-4 shrink-0" />Edit</button>
                           <button
                             className={btnRowDanger}
                             disabled={deleteMutation.isPending}
                             onClick={() => { if (window.confirm('Delete this record?')) deleteMutation.mutate(row.id) }}
-                          >Delete</button>
+                          ><Icon name="trash" className="h-4 w-4 shrink-0" />Delete</button>
                         </span>
                       </td>
                     )}
@@ -537,8 +538,8 @@ function CustomerAddresses({ customerId, zones, canManage, onClose }: { customer
               <span className="text-xs text-slate-400">{a.zone?.name ?? ''} {a.lat !== null && a.lat !== undefined ? `· ${a.lat}, ${a.lng}` : ''} {a.receiving_start ? `· ${String(a.receiving_start).slice(0, 5)}–${String(a.receiving_end ?? '').slice(0, 5)}` : ''}</span>
               {canManage && (
                 <span className="ml-auto flex gap-1">
-                  <button className={btnSecondary} onClick={() => startEdit(a)}>Edit</button>
-                  <button className={btnDanger} disabled={deleteMutation.isPending} onClick={() => { if (window.confirm('Delete this branch/address?')) deleteMutation.mutate(a.id) }}>Delete</button>
+                  <button className={btnSecondary} onClick={() => startEdit(a)}><Icon name="pencil" className="h-4 w-4 shrink-0" />Edit</button>
+                  <button className={btnDanger} disabled={deleteMutation.isPending} onClick={() => { if (window.confirm('Delete this branch/address?')) deleteMutation.mutate(a.id) }}><Icon name="trash" className="h-4 w-4 shrink-0" />Delete</button>
                 </span>
               )}
             </div>
@@ -570,8 +571,8 @@ function CustomerAddresses({ customerId, zones, canManage, onClose }: { customer
             <input type="checkbox" checked={Boolean(form.is_default)} onChange={(e) => set('is_default', e.target.checked)} /> Default address
           </label>
           <div className="flex items-end gap-2">
-            <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{editingId === null ? 'Add address' : 'Save address'}</button>
-            {editingId !== null && <button type="button" className={btnSecondary} onClick={reset}>Cancel edit</button>}
+            <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}><Icon name="save" className="h-4 w-4 shrink-0" />{editingId === null ? 'Add address' : 'Save address'}</button>
+            {editingId !== null && <button type="button" className={btnSecondary} onClick={reset}><Icon name="close" className="h-4 w-4 shrink-0" />Cancel edit</button>}
           </div>
         </form>
       )}
@@ -596,33 +597,95 @@ function ProductImport() {
     },
   })
   const result = importMutation.data
+  const { columns: customColumns } = useCustomColumns('products')
+  const [showGuide, setShowGuide] = useState(false)
+  const clearFile = () => { setFile(null); importMutation.reset() }
 
   return (
-    <Card className="mb-4 p-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-64 flex-1">
-          <label className={labelCls} htmlFor="product-import-file">Bulk import products from Excel (.xlsx)</label>
-          <input id="product-import-file" className={inputCls} type="file" accept=".xlsx,.xls"
-            onChange={(e) => { setFile(e.target.files?.[0] ?? null); importMutation.reset() }} />
-          <p className="mt-1 text-xs text-slate-500">
-            Columns: Item Code, Name, Delivery Type (F/C/N), Unit, Carton Qty, Weight Kg, Volume, Active, and any column you added. Existing item codes are updated.
+    <Card className="mb-4 overflow-hidden">
+      <div className="flex flex-wrap items-center gap-4 p-4">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-leaf-50 text-leaf-700 ring-1 ring-leaf-200">
+          <Icon name="upload" className="h-5 w-5" />
+        </span>
+        <div className="min-w-56 flex-1">
+          <p className="text-base font-bold text-slate-900">Add or update many products at once</p>
+          <p className="text-sm text-slate-600">
+            Upload an Excel file (.xlsx). Products with the same item code are updated.{' '}
+            <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setShowGuide((v) => !v)} aria-expanded={showGuide}>
+              {showGuide ? 'Hide file guide' : 'What should the file look like?'}
+            </button>
           </p>
         </div>
-        <button className={btnPrimary} disabled={!file || importMutation.isPending} onClick={() => importMutation.mutate()}>
-          {importMutation.isPending ? 'Importing…' : 'Import products'}
-        </button>
+
+        <input
+          id="product-import-file" type="file" accept=".xlsx,.xls" className="sr-only"
+          onChange={(e) => { setFile(e.target.files?.[0] ?? null); importMutation.reset(); e.target.value = '' }}
+        />
+        {file ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex max-w-72 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-1.5 text-sm">
+              <Icon name="invoice" className="h-4 w-4 shrink-0 text-leaf-700" />
+              <span className="truncate font-medium text-slate-900" title={file.name}>{file.name}</span>
+              <span className="shrink-0 text-slate-500">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+              <button type="button" className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700" onClick={clearFile} aria-label="Remove file" disabled={importMutation.isPending}>
+                <Icon name="close" className="h-3.5 w-3.5" />
+              </button>
+            </span>
+            <button className={btnPrimary} disabled={importMutation.isPending} onClick={() => importMutation.mutate()}>
+              <Icon name="upload" className="h-4 w-4 shrink-0" />{importMutation.isPending ? 'Importing…' : 'Import products'}
+            </button>
+          </div>
+        ) : (
+          <label htmlFor="product-import-file" className={`${btnSecondary} cursor-pointer`}>
+            <Icon name="upload" className="h-4 w-4" /> Choose Excel file
+          </label>
+        )}
       </div>
-      <ErrorBox error={importMutation.error} />
-      {result && (
-        <div className="mt-3 text-sm">
-          <p className="text-leaf-800">Created {result.created} · Updated {result.updated}{result.errors.length > 0 ? ` · ${result.errors.length} row(s) skipped` : ''}</p>
-          {result.errors.length > 0 && (
-            <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs text-red-700">
-              {result.errors.map((e) => <li key={e}>{e}</li>)}
-            </ul>
+
+      {showGuide && (
+        <div className="border-t border-slate-200 bg-slate-50 px-4 py-4">
+          <p className="mb-2 text-sm text-slate-700">Put these column names in the <strong>first row</strong> of the sheet, then one product per row. Only <strong>Item Code</strong> and <strong>Name</strong> are required.</p>
+          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <table className="w-full text-left">
+              <thead>
+                <tr>{PRODUCT_IMPORT_COLUMNS.map(([name]) => <th key={name} className={thCls}>{name}</th>)}{customColumns.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}</tr>
+              </thead>
+              <tbody>
+                <tr>{PRODUCT_IMPORT_COLUMNS.map(([name, example]) => <td key={name} className={`${tdCls} whitespace-nowrap text-slate-600`}>{example}</td>)}{customColumns.map((c) => <td key={c.key} className={`${tdCls} text-slate-400`}>optional</td>)}</tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[13px] text-slate-500">Type: <strong>F</strong> = Frozen, <strong>C</strong> = Chill, <strong>N</strong> = Dry. Active: Yes or No. Leave a cell empty to keep the current value.</p>
+        </div>
+      )}
+
+      {(importMutation.error || result) && (
+        <div className="border-t border-slate-200 px-4 py-3">
+          <ErrorBox error={importMutation.error} />
+          {result && (
+            <div className={`rounded-lg border px-4 py-3 text-[15px] ${result.errors.length > 0 ? 'border-amber-200 bg-amber-50' : 'border-leaf-200 bg-leaf-50'}`}>
+              <p className="font-semibold text-slate-900">
+                Import finished: {result.created} new product{result.created === 1 ? '' : 's'}, {result.updated} updated
+                {result.errors.length > 0 && <span className="text-amber-800"> · {result.errors.length} row{result.errors.length === 1 ? '' : 's'} skipped</span>}
+              </p>
+              {result.errors.length > 0 && (
+                <>
+                  <p className="mt-1 text-sm text-slate-700">Fix these rows in the Excel file and import it again:</p>
+                  <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-sm text-red-700">
+                    {result.errors.map((e) => <li key={e}>{e}</li>)}
+                  </ul>
+                </>
+              )}
+            </div>
           )}
         </div>
       )}
     </Card>
   )
 }
+
+/** Column name and an example value, shown in the import guide. */
+const PRODUCT_IMPORT_COLUMNS: Array<[string, string]> = [
+  ['Item Code', 'FRZ-DUMPLING-1KG'], ['Name', 'Frozen Dumplings 1kg'], ['Delivery Type', 'F'], ['Unit', 'CTN'],
+  ['Carton Qty', '12'], ['Weight Kg', '8'], ['Volume', '1'], ['Active', 'Yes'],
+]

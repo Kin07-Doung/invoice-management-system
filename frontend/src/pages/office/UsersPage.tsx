@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from 'react'
+import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
-import { Badge, btnPrimary, btnRow, btnRowDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, rowCls, strongCls, subCls, Tabs, tdActCls, tdCls, thActCls, thCls, TRUCK_TYPE_LABELS, TRUCK_TYPE_OPTIONS } from '../../components/ui'
+import { Badge, btnPrimary, btnRow, btnRowDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, rowCls, strongCls, Tabs, tdActCls, tdCls, thActCls, thCls, TRUCK_TYPE_LABELS, TRUCK_TYPE_OPTIONS } from '../../components/ui'
 import { toast } from '../../lib/toast'
 import { RolePermissions } from '../../components/RolePermissions'
 
 const ROLES = ['admin', 'sales', 'dispatcher', 'warehouse', 'driver', 'accounting', 'management']
+
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', kh: 'Khmer', km: 'Khmer' }
 
 export default function UsersPage() {
   const { t } = useTranslation()
@@ -105,7 +108,7 @@ export default function UsersPage() {
       <PageHeader
         title={t('nav.users')}
         subtitle="Office and driver login accounts with role-based permissions."
-        actions={tab === 'users' && <button className={btnPrimary} onClick={() => { reset(); openForm() }}>New user</button>}
+        actions={tab === 'users' && <button className={btnPrimary} onClick={() => { reset(); openForm() }}><Icon name="plus" className="h-4 w-4 shrink-0" />New user</button>}
       />
       {user?.roles.includes('admin') && (
         <Tabs tabs={[{ key: 'users', label: 'Users' }, { key: 'permissions', label: 'Role permissions' }]} value={tab} onChange={setTab} />
@@ -153,8 +156,8 @@ export default function UsersPage() {
               <input type="checkbox" checked={Boolean(form.active)} onChange={(e) => set('active', e.target.checked)} /> Active
             </label>
             <div className="flex items-end gap-2">
-              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save user'}</button>
-              <button type="button" className={btnSecondary} onClick={closeForm}>Cancel</button>
+              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}><Icon name="save" className="h-4 w-4 shrink-0" />{saveMutation.isPending ? 'Saving…' : 'Save user'}</button>
+              <button type="button" className={btnSecondary} onClick={closeForm}><Icon name="close" className="h-4 w-4 shrink-0" />Cancel</button>
             </div>
           </form>
         </Modal>
@@ -171,12 +174,14 @@ export default function UsersPage() {
         {listQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>User</th><th className={thCls}>Contact</th><th className={thCls}>Roles</th><th className={thCls}>Driver type</th><th className={thCls}>Active</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th className={thCls}>Name</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>Language</th><th className={thCls}>Roles</th><th className={thCls}>Driver type</th><th className={thCls}>Active</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((u: any) => (
                   <tr key={u.id} className={rowCls}>
-                    <td className={tdCls}><span className={strongCls}>{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}<div className={subCls}>{u.locale}</div></td>
-                    <td className={tdCls}>{u.email}<div className={subCls}>{u.phone ?? ''}</div></td>
+                    <td className={tdCls}><span className={strongCls}>{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}</td>
+                    <td className={tdCls}>{u.email}</td>
+                    <td className={tdCls}>{u.phone || '—'}</td>
+                    <td className={tdCls}>{LANGUAGE_NAMES[u.locale] ?? u.locale ?? '—'}</td>
                     <td className={tdCls}><span className="flex flex-wrap gap-1">{(u.roles ?? []).map((r: string) => <Badge key={r} value="PENDING">{r}</Badge>)}</span></td>
                     <td className={tdCls}>{u.driver_type
                       ? <Badge value={u.driver_type}>{TRUCK_TYPE_LABELS[u.driver_type] ?? u.driver_type}</Badge>
@@ -184,13 +189,13 @@ export default function UsersPage() {
                     <td className={tdCls}>{u.active ? <Badge value="DONE">Active</Badge> : <Badge value="CANCELLED">Inactive</Badge>}</td>
                     <td className={tdActCls}>
                       <span className="inline-flex gap-1">
-                        <button className={btnRow} onClick={() => startEdit(u)}>Edit</button>
-                        <button className={btnRowDanger} disabled={deleteMutation.isPending || user?.id === u.id} onClick={() => { if (window.confirm('Delete this user?')) deleteMutation.mutate(u.id) }}>Delete</button>
+                        <button className={btnRow} onClick={() => startEdit(u)}><Icon name="pencil" className="h-4 w-4 shrink-0" />Edit</button>
+                        <button className={btnRowDanger} disabled={deleteMutation.isPending || user?.id === u.id} onClick={() => { if (window.confirm('Delete this user?')) deleteMutation.mutate(u.id) }}><Icon name="trash" className="h-4 w-4 shrink-0" />Delete</button>
                       </span>
                     </td>
                   </tr>
                 ))}
-                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={6}><Empty text="No users found." /></td></tr>}
+                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={8}><Empty text="No users found." /></td></tr>}
               </tbody>
             </table>
           </div>

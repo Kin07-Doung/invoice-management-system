@@ -26,8 +26,8 @@ enum CustomColumnTable: string
                 'credit_limit' => 'Credit limit', 'delivery_days' => 'Delivery days', 'default_address' => 'Default zone', 'active' => 'Active'],
             self::PRODUCTS => ['item_code' => 'Item code', 'name' => 'Name', 'delivery_type' => 'Type', 'unit' => 'Unit',
                 'carton_qty' => 'Cartons / unit', 'weight_kg' => 'Kg / unit', 'active' => 'Active'],
-            self::INVOICES => ['invoice_no' => 'Invoice', 'invoice_date' => 'Date', 'customer' => 'Customer', 'zone' => 'Zone',
-                'amount' => 'Amount', 'payment_terms' => 'Terms', 'status' => 'Status', 'jobs' => 'Jobs'],
+            self::INVOICES => ['invoice_no' => 'Invoice', 'invoice_date' => 'Date', 'delivery_date' => 'Delivery date', 'customer' => 'Customer',
+                'address' => 'Address', 'zone' => 'Zone', 'amount' => 'Amount', 'payment_terms' => 'Terms', 'status' => 'Status', 'jobs' => 'Jobs'],
         };
     }
 
@@ -43,7 +43,7 @@ enum CustomColumnTable: string
                 'Credit limit', 'Delivery days', 'Default zone', 'Salesperson', 'Active', 'Actions'],
             self::PRODUCTS => ['Item code', 'Code', 'Name', 'Product name', 'Item name', 'Type', 'Delivery type', 'Unit', 'Carton qty',
                 'Qty per carton', 'Cartons / unit', 'Kg / unit', 'Weight', 'Weight kg', 'Volume', 'Volume carton equiv', 'Active', 'Actions'],
-            self::INVOICES => [...array_values(ColumnMatcher::FIELD_LABELS), 'Invoice', 'Date', 'Customer', 'Zone', 'Terms', 'Status', 'Jobs'],
+            self::INVOICES => [...array_values(ColumnMatcher::FIELD_LABELS), 'Invoice', 'Date', 'Delivery date', 'Customer', 'Address', 'Zone', 'Terms', 'Status', 'Jobs'],
         };
     }
 }

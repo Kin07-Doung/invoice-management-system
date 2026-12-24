@@ -8,7 +8,7 @@ const en = {
       dashboard: 'Dashboard', uploads: 'Excel Upload', invoices: 'Invoices', board: 'Delivery Board',
       planning: 'Trip Planning', trips: 'Trips', map: 'Delivery Map', exceptions: 'Returns & Exceptions', handovers: 'Invoice & Cash Handover',
       master: 'Master Data', settings: 'Settings', users: 'Users & Roles', reports: 'Reports', alerts: 'Alerts',
-      group: { overview: 'Overview', orders: 'Orders', delivery: 'Delivery', finance: 'Finance & Insights', admin: 'Administration' },
+      group: { overview: 'Overview', orders: 'Orders', delivery: 'Delivery', finance: 'Finance', admin: 'Administration' },
     },
     common: {
       login: 'Log in', logout: 'Log out', save: 'Save', cancel: 'Cancel', delete: 'Delete',
@@ -26,7 +26,7 @@ const kh = {
       dashboard: 'ផ្ទាំងគ្រប់គ្រង', uploads: 'ផ្ទុក Excel', invoices: 'វិក្កយបត្រ', board: 'ក្ដារដឹកជញ្ជូន',
       planning: 'រៀបចំដំណើរ', trips: 'ដំណើរ', map: 'ផែនទីដឹកជញ្ជូន', exceptions: 'ការត្រឡប់ និងករណីលើកលែង', handovers: 'ប្រគល់វិក្កយបត្រ និងសាច់ប្រាក់',
       master: 'ទិន្នន័យមូលដ្ឋាន', settings: 'ការកំណត់', users: 'អ្នកប្រើ និងតួនាទី', reports: 'របាយការណ៍', alerts: 'ការជូនដំណឹង',
-      group: { overview: 'ទិដ្ឋភាពទូទៅ', orders: 'ការបញ្ជាទិញ', delivery: 'ការដឹកជញ្ជូន', finance: 'ហិរញ្ញវត្ថុ និងរបាយការណ៍', admin: 'ការគ្រប់គ្រងប្រព័ន្ធ' },
+      group: { overview: 'ទិដ្ឋភាពទូទៅ', orders: 'ការបញ្ជាទិញ', delivery: 'ការដឹកជញ្ជូន', finance: 'ហិរញ្ញវត្ថុ', admin: 'ការគ្រប់គ្រងប្រព័ន្ធ' },
     },
     common: {
       login: 'ចូលគណនី', logout: 'ចេញគណនី', save: 'រក្សាទុក', cancel: 'បោះបង់', delete: 'លុប',

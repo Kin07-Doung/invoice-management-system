@@ -134,12 +134,12 @@ class ProductController extends Controller
                 $name = $get('name');
                 $type = strtoupper($get('delivery_type'));
                 if ($name === '') {
-                    $errors[] = "Row {$line}: missing name.";
+                    $errors[] = "Row {$line}: the product name is empty.";
 
                     continue;
                 }
                 if ($type !== '' && DeliveryType::tryFrom($type) === null) {
-                    $errors[] = "Row {$line}: delivery_type must be F, C or N.";
+                    $errors[] = "Row {$line}: Delivery Type must be F (Frozen), C (Chill) or N (Dry).";
 
                     continue;
                 }

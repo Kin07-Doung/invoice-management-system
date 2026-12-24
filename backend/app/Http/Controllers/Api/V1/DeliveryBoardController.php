@@ -61,7 +61,7 @@ class DeliveryBoardController extends Controller
     public function jobs(Request $request): JsonResponse
     {
         $q = DeliveryJob::query()
-            ->with(['invoice.customer', 'invoice.address.zone', 'stop.trip'])
+            ->with(['invoice.customer', 'invoice.address.zone', 'stop.trip.truck', 'stop.trip.driver'])
             ->latest('id');
 
         if ($date = $request->query('date')) {

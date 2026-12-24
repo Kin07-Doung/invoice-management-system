@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\CustomColumnTable;
 use App\Enums\UploadBatchStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Exports\UploadErrorRowsExport;
@@ -11,11 +12,17 @@ use App\Http\Resources\UploadBatchResource;
 use App\Http\Resources\UploadRowResource;
 use App\Jobs\ParseUploadBatch;
 use App\Models\Alert;
+use App\Models\CustomColumn;
+use App\Models\Customer;
+use App\Models\CustomerAddress;
+use App\Models\Product;
 use App\Models\StatusHistory;
 use App\Models\UploadBatch;
+use App\Models\UploadRow;
 use App\Services\Upload\ConfirmImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
@@ -76,8 +83,40 @@ class UploadBatchController extends Controller
         }
 
         $perPage = min(200, max(1, (int) $request->query('per_page', 100)));
+        $rows = $q->paginate($perPage);
+        $this->attachNames($rows->getCollection());
 
-        return UploadRowResource::collection($q->paginate($perPage))->response();
+        return UploadRowResource::collection($rows)->response();
+    }
+
+    /**
+     * Add the customer, branch and product names (and custom column labels) for the codes in
+     * these rows, so the preview reads "Seoul Garden Restaurant" instead of only "CUST-001".
+     *
+     * @param  Collection<int, UploadRow>  $rows
+     */
+    private function attachNames($rows): void
+    {
+        $mapped = $rows->map(fn (UploadRow $row) => (array) ($row->mapped_json ?? []));
+        $codes = fn (string $field) => $mapped->pluck($field)
+            ->merge($mapped->pluck('lines')->filter(fn ($lines) => is_array($lines))->flatten(1)->pluck($field))
+            ->filter(fn ($v) => is_string($v) && $v !== '')->unique()->values();
+
+        $customers = Customer::query()->whereIn('customer_code', $codes('customer_code'))->pluck('name', 'customer_code');
+        $branches = CustomerAddress::query()->whereIn('address_code', $codes('address_code'))
+            ->get(['address_code', 'branch_name', 'address_text'])->keyBy('address_code');
+        $products = Product::query()->whereIn('item_code', $codes('item_code'))->pluck('name', 'item_code');
+        $customLabels = CustomColumn::query()->where('table_name', CustomColumnTable::INVOICES->value)->get()
+            ->mapWithKeys(fn (CustomColumn $c) => [$c->key => $c->label]);
+
+        foreach ($rows as $row) {
+            $row->setAttribute('names', [
+                'customers' => $customers,
+                'branches' => $branches->map(fn ($b) => trim(($b->branch_name ?? '').' · '.($b->address_text ?? ''), ' ·')),
+                'products' => $products,
+                'custom_labels' => $customLabels,
+            ]);
+        }
     }
 
     /** Confirm import: OK rows become invoices/lines and processing is queued. */

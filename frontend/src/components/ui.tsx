@@ -350,8 +350,10 @@ export const labelCls = 'mb-1.5 block text-xs font-medium text-slate-700'
  * One look for every data table: quiet header, even row height, numbers
  * right-aligned in tabular figures, a muted second line, compact row actions.
  */
-export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-2 first:pl-5 last:pr-5 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-slate-500'
-export const tdCls = 'px-4 py-3 first:pl-5 last:pr-5 text-sm leading-5 text-slate-700 align-middle'
+/** Column name: bold and dark, a little smaller than the values. */
+export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-3 py-2 first:pl-4 last:pr-4 text-left align-middle'
+/** Table value: one piece of information per cell, on one line. */
+export const tdCls = 'px-3 py-2.5 first:pl-4 last:pr-4 text-sm leading-5 text-slate-700 align-middle whitespace-nowrap'
 /** Header / cell for amounts, quantities and counts: right-aligned, digits line up. */
 export const thNumCls = `${thCls} text-right`
 export const tdNumCls = `${tdCls} whitespace-nowrap text-right tabular-nums`
@@ -392,7 +394,7 @@ export function SortHeader({ label, sortKey, sort, onSort, numeric = false }: {
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`group -mx-1 inline-flex items-center gap-1 rounded px-1 uppercase tracking-wider hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-600 ${numeric ? 'flex-row-reverse' : ''} ${active ? 'text-slate-900' : ''}`}
+        className={`group -mx-1 inline-flex items-center gap-1 rounded px-1 font-bold hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-brand-600 ${numeric ? 'flex-row-reverse' : ''} ${active ? 'text-slate-900' : ''}`}
         title={active === 'asc' ? 'Sorted ascending – click for descending' : active === 'desc' ? 'Sorted descending – click to clear' : 'Click to sort'}
       >
         {label}

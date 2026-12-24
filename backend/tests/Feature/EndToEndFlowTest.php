@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\ReturnReason;
+use App\Models\Customer;
 use App\Models\DeliveryJob;
 use App\Models\Invoice;
 use App\Models\Trip;
@@ -58,6 +59,12 @@ class EndToEndFlowTest extends TestCase
         $rows = $this->getJson("/api/v1/upload-batches/{$batchId}/rows")->assertOk()->json('data');
         foreach ($rows as $row) {
             $this->assertSame('OK', $row['status'], json_encode($row));
+            // The preview shows names next to codes, for staff who do not know the codes.
+            $this->assertSame(
+                Customer::where('customer_code', $row['mapped']['customer_code'])->value('name'),
+                $row['lookup']['customer'],
+            );
+            $this->assertNotEmpty($row['lookup']['products'], json_encode($row));
         }
 
         $this->postJson("/api/v1/upload-batches/{$batchId}/confirm")
@@ -372,7 +379,7 @@ class EndToEndFlowTest extends TestCase
             ->post('/api/v1/products/import', ['file' => new UploadedFile($path, 'products.xlsx', null, null, true)], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJsonPath('data.created', 1)
-            ->assertJsonPath('data.errors', ['Row 3: delivery_type must be F, C or N.']);
+            ->assertJsonPath('data.errors', ['Row 3: Delivery Type must be F (Frozen), C (Chill) or N (Dry).']);
 
         $this->assertDatabaseHas('products', ['item_code' => 'IMP-1', 'delivery_type' => 'F']);
         $this->assertDatabaseMissing('products', ['item_code' => 'IMP-2']);

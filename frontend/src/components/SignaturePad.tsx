@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { Icon } from './Icon'
 
 /**
  * Finger/stylus signature pad for the driver PWA. Reports a PNG blob after each stroke
@@ -86,7 +87,7 @@ export default function SignaturePad({ onChange, disabled = false }: { onChange:
       />
       <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
         <span>{hasInk ? 'Signed' : 'Ask the receiver to sign above'}</span>
-        <button type="button" className="font-medium text-brand-700 disabled:opacity-40" onClick={clear} disabled={!hasInk || disabled}>Clear</button>
+        <button type="button" className="inline-flex items-center gap-1 font-medium text-brand-700 disabled:opacity-40" onClick={clear} disabled={!hasInk || disabled}><Icon name="close" className="h-3.5 w-3.5 shrink-0" />Clear</button>
       </div>
     </div>
   )

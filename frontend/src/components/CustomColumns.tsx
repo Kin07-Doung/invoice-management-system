@@ -8,7 +8,7 @@ import {
 } from '../lib/customColumns'
 import { toast } from '../lib/toast'
 import { Icon } from './Icon'
-import { btnPrimary, btnRow, btnRowDanger, btnSecondary, ErrorBox, inputCls, labelCls, Modal, rowCls, rowSelectedCls, strongCls, subCls, tdActCls, tdCls, thActCls, thCls } from './ui'
+import { btnPrimary, btnRow, btnRowDanger, btnSecondary, ErrorBox, inputCls, labelCls, Modal, rowCls, rowSelectedCls, strongCls, tdActCls, tdCls, thActCls, thCls } from './ui'
 
 /** Form input for one added column. Emits null when it is left empty. */
 export function CustomFieldInput({ column, value, onChange }: {
@@ -174,7 +174,7 @@ function ColumnManager({ table, label, builtIn, onClose }: {
         {isBuiltIn ? (
           <p className="mt-3 text-xs text-slate-500">
             Original name: {editing.originalLabel}. Only the name on screen changes; Excel files keep using the original header.
-            {editing.label !== editing.originalLabel && <> <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => setForm({ ...form, label: editing.originalLabel })}>Use original name</button></>}
+            {editing.label !== editing.originalLabel && <> <button type="button" className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline" onClick={() => setForm({ ...form, label: editing.originalLabel })}><Icon name="undo" className="h-3.5 w-3.5 shrink-0" />Use original name</button></>}
           </p>
         ) : editing?.custom && form.type !== editing.custom.type ? (
           <p className="mt-3 text-xs text-slate-500">Existing values are converted to the new type. If one does not fit, nothing is changed and you will see which record to fix.</p>
@@ -182,14 +182,14 @@ function ColumnManager({ table, label, builtIn, onClose }: {
           <p className="mt-3 text-xs text-slate-500">The Excel {table === 'products' ? 'product import' : 'upload'} fills this column when the file has a header with the same name.</p>
         )}
         <div className="mt-4 flex gap-2">
-          <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : editing === null ? 'Add column' : 'Save column'}</button>
-          {editing !== null && <button type="button" className={btnSecondary} onClick={() => startForm(null)}>Cancel</button>}
+          <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}><Icon name="save" className="h-4 w-4 shrink-0" />{saveMutation.isPending ? 'Saving…' : editing === null ? 'Add column' : 'Save column'}</button>
+          {editing !== null && <button type="button" className={btnSecondary} onClick={() => startForm(null)}><Icon name="close" className="h-4 w-4 shrink-0" />Cancel</button>}
         </div>
       </form>
 
       <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full">
-          <thead><tr><th className={thCls}>Order</th><th className={thCls}>Column</th><th className={thCls}>Type</th><th className={thCls}>Show in table</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th className={thCls}>Order</th><th className={thCls}>Column</th><th className={thCls}>Original name</th><th className={thCls}>Type</th><th className={thCls}>Choices</th><th className={thCls}>Show in table</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {columns.map((column, index) => (
               <tr key={column.key} className={`${rowCls} ${editing?.key === column.key ? rowSelectedCls : ''}`}>
@@ -199,22 +199,23 @@ function ColumnManager({ table, label, builtIn, onClose }: {
                     <button type="button" className={iconBtn} disabled={index === columns.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${column.label} down`}><Icon name="chevronDown" className="h-4 w-4" /></button>
                   </span>
                 </td>
-                <td className={tdCls}><span className={strongCls}>{column.label}</span>{column.label !== column.originalLabel && <div className={subCls}>Original: {column.originalLabel}</div>}</td>
+                <td className={tdCls}><span className={strongCls}>{column.label}</span></td>
+                <td className={tdCls}>{column.label !== column.originalLabel ? column.originalLabel : <span className="text-slate-400">—</span>}</td>
                 <td className={tdCls}>
                   {column.custom ? COLUMN_TYPE_LABELS[column.custom.type] : <span className="text-slate-400">System column</span>}
-                  {(column.custom?.options.length ?? 0) > 0 && <div className={subCls}>{column.custom?.options.join(', ')}</div>}
                 </td>
+                <td className={`${tdCls} max-w-56 truncate`} title={column.custom?.options.join(', ')}>{(column.custom?.options.length ?? 0) > 0 ? column.custom?.options.join(', ') : <span className="text-slate-400">—</span>}</td>
                 <td className={tdCls}><input type="checkbox" checked={!column.hidden} onChange={() => toggle(column)} aria-label={`Show ${column.label} in the table`} /></td>
                 <td className={tdActCls}>
                   <span className="inline-flex gap-1">
-                    <button type="button" className={btnRow} onClick={() => startEdit(column)}>Edit</button>
+                    <button type="button" className={btnRow} onClick={() => startEdit(column)}><Icon name="pencil" className="h-4 w-4 shrink-0" />Edit</button>
                     {column.custom && (
                       <button
                         type="button"
                         className={btnRowDanger}
                         disabled={deleteMutation.isPending}
                         onClick={() => { if (window.confirm(`Delete the column "${column.label}"? Its data will no longer show in ${label}.`)) deleteMutation.mutate(column.custom as CustomColumn) }}
-                      >Delete</button>
+                      ><Icon name="trash" className="h-4 w-4 shrink-0" />Delete</button>
                     )}
                   </span>
                 </td>

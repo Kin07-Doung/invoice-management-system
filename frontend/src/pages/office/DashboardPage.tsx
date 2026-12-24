@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { Icon } from '../../components/Icon'
-import { Badge, btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, inputCls, Loading, money, PageHeader, rowCls, StatCard, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { DateFilter } from '../../components/DateFilter'
+import { Badge, btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, Loading, money, PageHeader, rowCls, StatCard, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 interface DashboardData {
   date: string
@@ -43,7 +44,7 @@ export default function DashboardPage() {
         subtitle="Today's delivery operation at a glance."
         actions={(
           <>
-            <input type="date" className={inputCls} style={{ width: 180 }} value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateFilter value={date} onChange={setDate} />
             <Link to="/app/uploads" className={btnSecondary}><Icon name="upload" className="h-4 w-4" />Upload invoices</Link>
             <Link to="/app/planning" className={btnPrimary}><Icon name="route" className="h-4 w-4" />Plan trips</Link>
           </>
@@ -86,7 +87,7 @@ export default function DashboardPage() {
               </div>
             </Card>
             <Card>
-              <CardHeader title="Trip status" subtitle="Trips by stage for the selected date" actions={<Link to="/app/trips" className={btnSecondary}>View trips</Link>} />
+              <CardHeader title="Trip status" subtitle="Trips by stage for the selected date" actions={<Link to="/app/trips" className={btnSecondary}><Icon name="truck" className="h-4 w-4 shrink-0" />View trips</Link>} />
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead><tr><th className={thCls}>Status</th><th className={thNumCls}>Trips</th></tr></thead>

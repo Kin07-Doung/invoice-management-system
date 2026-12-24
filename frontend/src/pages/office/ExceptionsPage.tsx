@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchList } from '../../lib/api'
-import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, rowCls, strongCls, subCls, Tabs, tdCls, tdNumCls, thCls, thNumCls } from '../../components/ui'
+import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, rowCls, strongCls, Tabs, tdCls, tdNumCls, thCls, thNumCls } from '../../components/ui'
 
 const REASONS = ['', 'MELTED', 'WARM', 'DAMAGED', 'WRONG_ITEM', 'REFUSED', 'OTHER']
 
@@ -64,34 +64,38 @@ export default function ExceptionsPage() {
         {active.isLoading ? <Loading /> : tab === 'jobs' ? (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thCls}>Scheduled</th><th className={thNumCls}>Attempt</th><th className={thCls}>Result / reason</th><th className={thCls}>Trip / driver</th></tr></thead>
+              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Zone</th><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thCls}>Scheduled</th><th className={thNumCls}>Attempt</th><th className={thCls}>Result</th><th className={thCls}>Reason</th><th className={thCls}>Trip</th><th className={thCls}>Driver</th></tr></thead>
               <tbody>
                 {(jobsQuery.data?.items ?? []).map((job: any) => (
                   <tr key={job.id} className={rowCls}>
                     <td className={tdCls}><span className={strongCls}>{job.invoice?.invoice_no ?? '—'}</span></td>
-                    <td className={tdCls}>{job.invoice?.customer?.name ?? '—'}<div className={subCls}>{job.invoice?.address?.zone?.name ?? ''}</div></td>
+                    <td className={tdCls}>{job.invoice?.customer?.name ?? '—'}</td>
+                    <td className={tdCls}>{job.invoice?.address?.zone?.name ?? '—'}</td>
                     <td className={tdCls}><Badge value={job.delivery_type} /></td>
                     <td className={tdCls}><Badge value={job.status} /></td>
                     <td className={`${tdCls} whitespace-nowrap`}>{job.scheduled_date}</td>
                     <td className={tdNumCls}>{job.attempt_no}</td>
-                    <td className={tdCls}>{job.result?.result ?? '—'}{(job.proof?.failure_reason ?? job.result?.failure_reason) ? <div className="mt-0.5 text-xs leading-4 text-red-700">{job.proof?.failure_reason ?? job.result?.failure_reason}</div> : null}{job.result?.return_reason ? <div className={subCls}>Return: {job.result.return_reason}</div> : null}</td>
-                    <td className={tdCls}>{job.trip?.trip_no ?? '—'}<div className={subCls}>{job.trip?.driver?.name ?? ''}</div></td>
+                    <td className={tdCls}>{job.result?.result ?? '—'}</td>
+                    <td className={`${tdCls} whitespace-normal`}>{[job.proof?.failure_reason ?? job.result?.failure_reason, job.result?.return_reason && `Return: ${job.result.return_reason}`].filter(Boolean).join(' · ') || '—'}</td>
+                    <td className={tdCls}>{job.trip?.trip_no ?? '—'}</td>
+                    <td className={tdCls}>{job.trip?.driver?.name ?? '—'}</td>
                   </tr>
                 ))}
-                {(jobsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={8}><Empty text="No failed or partial jobs." /></td></tr>}
+                {(jobsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={10}><Empty text="No failed or partial jobs." /></td></tr>}
               </tbody>
             </table>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Product</th><th className={thNumCls}>Qty</th><th className={thCls}>Reason</th><th className={thCls}>Credit note</th><th className={thCls}>Recorded</th></tr></thead>
+              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thCls}>Product</th><th className={thCls}>Item code</th><th className={thNumCls}>Qty</th><th className={thCls}>Reason</th><th className={thCls}>Credit note</th><th className={thCls}>Recorded</th></tr></thead>
               <tbody>
                 {(returnsQuery.data?.items ?? []).map((r: any) => (
                   <tr key={r.id} className={rowCls}>
                     <td className={tdCls}><span className={strongCls}>{r.invoice_no ?? '—'}</span></td>
                     <td className={tdCls}>{r.customer_name ?? '—'}</td>
-                    <td className={tdCls}>{r.product_name ?? '—'}<div className={subCls}>{r.item_code}</div></td>
+                    <td className={tdCls}>{r.product_name ?? '—'}</td>
+                    <td className={tdCls}>{r.item_code ?? '—'}</td>
                     <td className={tdNumCls}>{num(r.qty, 2)}</td>
                     <td className={tdCls}>{['MELTED', 'WARM'].includes(r.reason) ? <span className="font-medium text-red-700">{r.reason}</span> : r.reason}</td>
                     <td className={tdCls}>{r.credit_note_no ?? '—'}</td>

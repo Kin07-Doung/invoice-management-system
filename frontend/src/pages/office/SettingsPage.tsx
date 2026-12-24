@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
@@ -151,7 +152,7 @@ export default function SettingsPage() {
           </Card>
 
           <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? 'Saving…' : 'Save settings'}
+            <Icon name="save" className="h-4 w-4 shrink-0" />{saveMutation.isPending ? 'Saving…' : 'Save settings'}
           </button>
         </form>
       )}
@@ -280,7 +281,7 @@ function ExcelMappingsSection() {
     <Card className="mt-8 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Excel column mappings</h2>
-        <button className={btnPrimary} onClick={() => { reset(); openForm() }}>New mapping</button>
+        <button className={btnPrimary} onClick={() => { reset(); openForm() }}><Icon name="plus" className="h-4 w-4 shrink-0" />New mapping</button>
       </div>
       <ErrorBox error={deleteMutation.error} />
 
@@ -313,8 +314,8 @@ function ExcelMappingsSection() {
               </div>
             </div>
             <div className="flex items-end gap-2">
-              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save mapping'}</button>
-              <button type="button" className={btnSecondary} onClick={closeForm}>Cancel</button>
+              <button type="submit" className={btnPrimary} disabled={saveMutation.isPending}><Icon name="save" className="h-4 w-4 shrink-0" />{saveMutation.isPending ? 'Saving…' : 'Save mapping'}</button>
+              <button type="button" className={btnSecondary} onClick={closeForm}><Icon name="close" className="h-4 w-4 shrink-0" />Cancel</button>
             </div>
           </form>
         </Modal>
@@ -334,8 +335,8 @@ function ExcelMappingsSection() {
                   <td className={`${tdCls} max-w-md text-slate-500`}><span className="line-clamp-2" title={Object.keys(m.mapping ?? {}).join(', ')}>{Object.keys(m.mapping ?? {}).join(', ')}</span></td>
                   <td className={tdActCls}>
                     <span className="inline-flex gap-1">
-                      <button className={btnRow} onClick={() => startEdit(m)}>Edit</button>
-                      <button className={btnRowDanger} disabled={deleteMutation.isPending} onClick={() => { if (window.confirm('Delete this mapping?')) deleteMutation.mutate(m.id) }}>Delete</button>
+                      <button className={btnRow} onClick={() => startEdit(m)}><Icon name="pencil" className="h-4 w-4 shrink-0" />Edit</button>
+                      <button className={btnRowDanger} disabled={deleteMutation.isPending} onClick={() => { if (window.confirm('Delete this mapping?')) deleteMutation.mutate(m.id) }}><Icon name="trash" className="h-4 w-4 shrink-0" />Delete</button>
                     </span>
                   </td>
                 </tr>

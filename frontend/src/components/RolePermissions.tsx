@@ -75,8 +75,8 @@ export function RolePermissions() {
           actions={(
             <>
               {changed.length > 0 && <span className="text-sm text-amber-700">Not saved: <span className="capitalize">{changed.join(', ')}</span></span>}
-              <button type="button" className={btnSecondary} disabled={changed.length === 0 || saveMutation.isPending} onClick={() => { saveMutation.reset(); setDraft({}) }}>Undo</button>
-              <button type="button" className={btnPrimary} disabled={changed.length === 0 || saveMutation.isPending} onClick={() => saveMutation.mutate()}>{saveMutation.isPending ? 'Saving…' : 'Save changes'}</button>
+              <button type="button" className={btnSecondary} disabled={changed.length === 0 || saveMutation.isPending} onClick={() => { saveMutation.reset(); setDraft({}) }}><Icon name="undo" className="h-4 w-4 shrink-0" />Undo</button>
+              <button type="button" className={btnPrimary} disabled={changed.length === 0 || saveMutation.isPending} onClick={() => saveMutation.mutate()}><Icon name="save" className="h-4 w-4 shrink-0" />{saveMutation.isPending ? 'Saving…' : 'Save changes'}</button>
             </>
           )}
         />
@@ -90,16 +90,16 @@ export function RolePermissions() {
           <table className="w-full border-separate border-spacing-0">
             <thead>
               <tr>
-                <th className={`border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sticky left-0 z-20 min-w-72 text-left align-middle lg:top-16`}>Permission</th>
+                <th className={`border-b-2 border-slate-200 bg-slate-100 text-sm font-bold text-slate-800 px-4 py-2.5 sticky left-0 z-20 min-w-72 text-left align-middle lg:top-16`}>Permission</th>
                 {roles.map((role) => {
                   const count = of(role).filter((name) => labelOf[name]).length
                   const custom = !sameSet(of(role), data.defaults[role])
                   return (
-                    <th key={role} className={`border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 z-10 min-w-28 text-center align-top lg:sticky lg:top-16`}>
+                    <th key={role} className={`border-b-2 border-slate-200 bg-slate-100 text-sm font-bold text-slate-800 px-4 py-2.5 z-10 min-w-28 text-center align-top lg:sticky lg:top-16`}>
                       <span className="block text-sm font-semibold capitalize tracking-normal text-slate-800">{role}</span>
                       <span className="block font-normal normal-case tracking-normal text-slate-500">{count} of {data.permissions.length}</span>
                       <span className="block h-4">
-                        {custom && <button type="button" className="text-[11px] font-medium normal-case tracking-normal text-brand-700 hover:underline" onClick={() => setDraft({ ...draft, [role]: data.defaults[role] })}>Reset to default</button>}
+                        {custom && <button type="button" className="inline-flex items-center gap-1 text-[11px] font-medium normal-case tracking-normal text-brand-700 hover:underline" onClick={() => setDraft({ ...draft, [role]: data.defaults[role] })}><Icon name="undo" className="h-3.5 w-3.5 shrink-0" />Reset to default</button>}
                       </span>
                     </th>
                   )
@@ -110,7 +110,7 @@ export function RolePermissions() {
               {groups.map((group) => (
                 <Fragment key={group}>
                   <tr>
-                    <th colSpan={roles.length + 1} className="border-b border-slate-200 bg-slate-100/70 px-4 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600">{group}</th>
+                    <th colSpan={roles.length + 1} className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-left text-sm font-bold text-slate-700">{group}</th>
                   </tr>
                   {data.permissions.filter((p) => p.group === group).map((permission) => (
                     <tr key={permission.name} className="hover:bg-slate-50/70 [&>*]:border-b [&>*]:border-slate-100">

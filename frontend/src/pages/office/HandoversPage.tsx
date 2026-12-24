@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
-import { Badge, btnRow, btnRowPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, inputRowCls, labelCls, Loading, money, PageHeader, Pagination, rowCls, strongCls, subCls, TableTitle, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { DateFilter } from '../../components/DateFilter'
+import { Badge, btnRow, btnRowPrimary, Card, Empty, ErrorBox, inputCls, inputRowCls, labelCls, Loading, money, PageHeader, Pagination, rowCls, strongCls, TableTitle, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 import { toast } from '../../lib/toast'
 
 export default function HandoversPage() {
@@ -35,10 +37,9 @@ export default function HandoversPage() {
 
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
-          <label className={labelCls} htmlFor="handover-date">Trip date (blank = all)</label>
-          <input id="handover-date" type="date" className={inputCls} style={{ width: 180 }} value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} />
+          <label className={labelCls}>Trip date</label>
+          <DateFilter value={date} onChange={(d) => { setDate(d); setPage(1) }} label="Trip date" />
         </div>
-        <button className={btnSecondary} onClick={() => setDate('')}>All dates</button>
       </div>
 
       <Card className="mb-6">
@@ -46,7 +47,7 @@ export default function HandoversPage() {
         {tripsQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Driver</th><th className={thCls}>Status</th><th className={thNumCls}>Expected cash</th><th className={thNumCls}>Invoices returned</th><th className={thNumCls}>Received / difference</th><th className={thActCls}>Confirm receipt</th></tr></thead>
+              <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Date</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thCls}>Status</th><th className={thNumCls}>Expected cash</th><th className={thNumCls}>Invoices returned</th><th className={thNumCls}>Received</th><th className={thNumCls}>Difference</th><th className={thActCls}>Confirm receipt</th></tr></thead>
               <tbody>
                 {(tripsQuery.data?.items ?? []).map((trip: any) => (
                   <HandoverRow
@@ -55,7 +56,7 @@ export default function HandoversPage() {
                     onDone={(msg) => { toast.success(msg); invalidate() }}
                   />
                 ))}
-                {(tripsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="No completed trips awaiting handover." /></td></tr>}
+                {(tripsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={10}><Empty text="No completed trips awaiting handover." /></td></tr>}
               </tbody>
             </table>
           </div>
@@ -70,12 +71,12 @@ export default function HandoversPage() {
         {returnsQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Customer</th><th className={thNumCls}>Amount</th><th className={thCls}>Delivery date</th><th className={thCls}>Driver</th><th className={thActCls}><span className="sr-only">Action</span></th></tr></thead>
+              <thead><tr><th className={thCls}>Invoice</th><th className={thCls}>Payment</th><th className={thCls}>Customer</th><th className={thNumCls}>Amount</th><th className={thCls}>Delivery date</th><th className={thCls}>Driver</th><th className={thActCls}><span className="sr-only">Action</span></th></tr></thead>
               <tbody>
                 {(returnsQuery.data?.items ?? []).map((inv: any) => (
                   <ReturnRow key={inv.id} invoice={inv} onDone={(msg) => { toast.success(msg); invalidate() }} />
                 ))}
-                {(returnsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={6}><Empty text="All signed invoices have been returned. 🎉" /></td></tr>}
+                {(returnsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="All signed invoices have been returned. 🎉" /></td></tr>}
               </tbody>
             </table>
           </div>
@@ -98,21 +99,20 @@ function HandoverRow({ trip, onDone }: { trip: any; onDone: (message: string) =>
 
   return (
     <tr className={rowCls}>
-      <td className={tdCls}><span className={strongCls}>{trip.trip_no}</span><div className={subCls}>{trip.trip_date} · {trip.truck?.plate_no ?? ''}</div></td>
+      <td className={tdCls}><span className={strongCls}>{trip.trip_no}</span></td>
+      <td className={tdCls}>{trip.trip_date}</td>
+      <td className={tdCls}>{trip.truck?.plate_no ?? '—'}</td>
       <td className={tdCls}>{trip.driver?.name ?? '—'}</td>
       <td className={tdCls}><Badge value={trip.status} /></td>
       <td className={tdNumCls}>{money(trip.expected_cash)}</td>
       <td className={tdNumCls}>{trip.invoices_returned ?? 0} / {trip.invoices_expected ?? 0}</td>
-      <td className={tdNumCls}>
-        {trip.cash_handover
-          ? <>{money(trip.cash_handover.received_amount)}<div className={`mt-0.5 text-xs leading-4 ${Number(trip.cash_handover.difference) !== 0 ? 'font-medium text-red-700' : 'text-leaf-700'}`}>Diff {money(trip.cash_handover.difference)}</div></>
-          : <span className="text-slate-400">—</span>}
-      </td>
+      <td className={tdNumCls}>{trip.cash_handover ? money(trip.cash_handover.received_amount) : <span className="text-slate-400">—</span>}</td>
+      <td className={`${tdNumCls} ${trip.cash_handover && Number(trip.cash_handover.difference) !== 0 ? 'font-medium text-red-700' : 'text-leaf-700'}`}>{trip.cash_handover ? money(trip.cash_handover.difference) : <span className="text-slate-400">—</span>}</td>
       <td className={tdActCls}>
         <div className="flex items-center justify-end gap-1.5">
           <input className={`${inputRowCls} w-28 text-right tabular-nums`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Received amount" />
           <input className={`${inputRowCls} w-32`} placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Handover note" />
-          <button className={btnRowPrimary} disabled={mutation.isPending || amount === ''} onClick={() => mutation.mutate()}>Confirm</button>
+          <button className={btnRowPrimary} disabled={mutation.isPending || amount === ''} onClick={() => mutation.mutate()}><Icon name="check" className="h-4 w-4 shrink-0" />Confirm</button>
         </div>
         {mutation.error && <p className="mt-1 text-xs text-red-700">Failed — check amount/permission.</p>}
       </td>
@@ -130,14 +130,15 @@ function ReturnRow({ invoice, onDone }: { invoice: any; onDone: (message: string
 
   return (
     <tr className={rowCls}>
-      <td className={tdCls}><span className={strongCls}>{invoice.invoice_no}</span><div className={subCls}>{invoice.payment_terms}</div></td>
+      <td className={tdCls}><span className={strongCls}>{invoice.invoice_no}</span></td>
+      <td className={tdCls}>{invoice.payment_terms ?? '—'}</td>
       <td className={tdCls}>{invoice.customer?.name ?? '—'}</td>
       <td className={tdNumCls}>{money(invoice.amount)}</td>
       <td className={`${tdCls} whitespace-nowrap`}>{invoice.delivery_date ?? '—'}</td>
       <td className={tdCls}>{driverName ?? '—'}</td>
       <td className={tdActCls}>
         <button className={btnRow} disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-          {mutation.isPending ? 'Recording…' : 'Record return'}
+          <Icon name="check" className="h-4 w-4 shrink-0" />{mutation.isPending ? 'Recording…' : 'Record return'}
         </button>
       </td>
     </tr>

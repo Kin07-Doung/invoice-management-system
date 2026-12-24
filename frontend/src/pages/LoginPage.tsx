@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Icon } from '../components/Icon'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { BrandLogo } from '../components/Brand'
@@ -74,7 +75,7 @@ export default function LoginPage() {
             </div>
           )}
           <button type="submit" className={`${btnPrimary} w-full`} disabled={busy || loading}>
-            {busy ? t('common.loading') : t('common.login')}
+            <Icon name="login" className="h-4 w-4 shrink-0" />{busy ? t('common.loading') : t('common.login')}
           </button>
         </form>
         {/* Never in the built app: it would show everyone a working login. */}

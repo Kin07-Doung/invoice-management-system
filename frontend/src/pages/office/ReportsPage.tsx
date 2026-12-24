@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
-import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, rowCls, StatCard, subCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { rangeLabel } from '../../lib/dates'
+import { DateRangeFilter } from '../../components/DateFilter'
+import { Badge, Card, Empty, ErrorBox, Loading, num, PageHeader, rowCls, StatCard, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 interface ReportData {
   from: string
@@ -13,18 +15,10 @@ interface ReportData {
   driver_performance: Array<{ driver_id: number | null; driver_name: string | null; trips: number; completed_trips: number }>
 }
 
-function daysAgo(days: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
 export default function ReportsPage() {
   const { t } = useTranslation()
-  const [from, setFrom] = useState(daysAgo(29))
+  // Opens on today only; bigger periods are one click away (at most 31 days, to keep the page fast).
+  const [from, setFrom] = useState(todayLocal())
   const [to, setTo] = useState(todayLocal())
 
   const query = useQuery({
@@ -43,20 +37,15 @@ export default function ReportsPage() {
     <div>
       <PageHeader
         title={t('nav.reports')}
-        subtitle="Headline KPIs for the selected period (full scheduled reports land in Phase 4)."
-        actions={(
-          <>
-            <input type="date" className={inputCls} style={{ width: 170 }} value={from} onChange={(e) => setFrom(e.target.value)} />
-            <span className="self-center text-sm text-slate-400">to</span>
-            <input type="date" className={inputCls} style={{ width: 170 }} value={to} onChange={(e) => setTo(e.target.value)} />
-          </>
-        )}
+        subtitle="Key numbers for the dates you choose."
+        actions={<DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} presets />}
       />
+      <p className="mb-4 text-[15px] text-slate-700">Report for <strong className="text-slate-900">{rangeLabel(from, to)}</strong></p>
       <ErrorBox error={query.error} />
       {query.isLoading ? <Loading /> : data && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Jobs in period" value={totalJobs} sub={`${data.from} → ${data.to}`} />
+            <StatCard label="Jobs in period" value={totalJobs} sub={rangeLabel(data.from, data.to)} />
             <StatCard label="Delivered (incl. partial)" value={delivered} sub="Excludes rescheduled/cancelled" />
             <StatCard label="On-time %" value={data.on_time_pct === null ? '—' : `${data.on_time_pct}%`} sub="Completed on scheduled date" />
             <StatCard label="Failed jobs" value={data.jobs_by_status.FAILED ?? 0} sub="Auto-rescheduled attempts" />
@@ -81,15 +70,16 @@ export default function ReportsPage() {
             <Card>
               <TableTitle>Top returned products</TableTitle>
               <table className="w-full">
-                <thead><tr><th className={thCls}>Product</th><th className={thNumCls}>Qty returned</th></tr></thead>
+                <thead><tr><th className={thCls}>Product</th><th className={thCls}>Item code</th><th className={thNumCls}>Qty returned</th></tr></thead>
                 <tbody>
                   {data.returns_by_product.map((r) => (
                     <tr key={r.item_code} className={rowCls}>
-                      <td className={tdCls}>{r.name}<div className={subCls}>{r.item_code}</div></td>
+                      <td className={tdCls}>{r.name}</td>
+                      <td className={tdCls}>{r.item_code}</td>
                       <td className={tdNumCls}>{num(r.qty, 2)}</td>
                     </tr>
                   ))}
-                  {data.returns_by_product.length === 0 && <tr><td className={tdCls} colSpan={2}><Empty text="No returns in period." /></td></tr>}
+                  {data.returns_by_product.length === 0 && <tr><td className={tdCls} colSpan={3}><Empty text="No returns in period." /></td></tr>}
                 </tbody>
               </table>
             </Card>

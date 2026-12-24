@@ -7,13 +7,15 @@ import { Icon, type IconName } from '../components/Icon'
 import { useAuth } from '../context/AuthContext'
 import { fetchList } from '../lib/api'
 import { setLanguage } from '../lib/i18n'
+import { isDropdownGroup, loadOpenGroups, saveOpenGroups, toggleGroup, withGroupOpen } from '../lib/navGroups'
 
 interface NavItem { to: string; labelKey: string; permission: string; icon: IconName }
-interface NavGroup { labelKey: string; items: NavItem[] }
+interface NavGroup { labelKey: string; icon: IconName; items: NavItem[] }
 
 const NAV_GROUPS: NavGroup[] = [
   {
     labelKey: 'nav.group.overview',
+    icon: 'dashboard',
     items: [
       { to: '/app/dashboard', labelKey: 'nav.dashboard', permission: 'dashboard.view', icon: 'dashboard' },
       { to: '/app/board', labelKey: 'nav.board', permission: 'planning.manage|trips.view|invoices.view', icon: 'board' },
@@ -21,6 +23,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     labelKey: 'nav.group.orders',
+    icon: 'invoice',
     items: [
       { to: '/app/uploads', labelKey: 'nav.uploads', permission: 'uploads.manage', icon: 'upload' },
       { to: '/app/invoices', labelKey: 'nav.invoices', permission: 'invoices.view', icon: 'invoice' },
@@ -28,6 +31,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     labelKey: 'nav.group.delivery',
+    icon: 'truck',
     items: [
       { to: '/app/planning', labelKey: 'nav.planning', permission: 'planning.manage', icon: 'route' },
       { to: '/app/trips', labelKey: 'nav.trips', permission: 'trips.view|planning.manage', icon: 'truck' },
@@ -37,6 +41,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     labelKey: 'nav.group.finance',
+    icon: 'chart',
     items: [
       { to: '/app/handovers', labelKey: 'nav.handovers', permission: 'handover.manage', icon: 'wallet' },
       { to: '/app/reports', labelKey: 'nav.reports', permission: 'reports.view', icon: 'chart' },
@@ -45,6 +50,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     labelKey: 'nav.group.admin',
+    icon: 'settings',
     items: [
       { to: '/app/master', labelKey: 'nav.master', permission: 'master.view|customers.manage', icon: 'database' },
       { to: '/app/settings', labelKey: 'nav.settings', permission: 'settings.manage', icon: 'settings' },
@@ -77,15 +83,38 @@ export default function OfficeLayout() {
   const current = groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.labelKey })))
     .find((item) => location.pathname.startsWith(item.to))
 
+  // Sidebar sections with more than one page are dropdowns. First visit: only the current page's
+  // section is open; after that the user's choice is remembered. Going to a page opens its section.
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => withGroupOpen(loadOpenGroups() ?? new Set(), current?.group))
+  const [seenGroup, setSeenGroup] = useState(current?.group)
+  if (current?.group !== seenGroup) {
+    setSeenGroup(current?.group)
+    setOpenGroups((prev) => withGroupOpen(prev, current?.group))
+  }
+  const onToggleGroup = (key: string) => {
+    setOpenGroups((prev) => {
+      const next = toggleGroup(prev, key)
+      saveOpenGroups(next)
+      return next
+    })
+  }
+
   const onLogout = async () => {
     await logout()
     navigate('/login')
   }
 
-  const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive
-      ? 'bg-white/10 text-white before:absolute before:inset-y-1.5 before:-left-3 before:w-1 before:rounded-r-full before:bg-leaf-500'
-      : 'text-brand-100/80 hover:bg-white/5 hover:text-white'}`
+  /** A page link directly in the menu (section with one page). */
+  const topLinkCls = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${isActive
+      ? 'bg-white/10 text-white'
+      : 'text-brand-100/85 hover:bg-white/5 hover:text-white'}`
+
+  /** A page inside an open section; the active one is marked on the guide line. */
+  const subLinkCls = ({ isActive }: { isActive: boolean }) =>
+    `relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${isActive
+      ? 'bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:-left-[13px] before:w-0.5 before:rounded-full before:bg-leaf-400'
+      : 'text-brand-100/75 hover:bg-white/5 hover:text-white'}`
 
   const initials = (user?.name ?? '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 
@@ -102,23 +131,62 @@ export default function OfficeLayout() {
         </button>
       </div>
 
-      <nav className="scroll-slim flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2">
-        {groups.map((group) => (
-          <div key={group.labelKey}>
-            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-brand-300/70">{t(group.labelKey)}</p>
-            <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <NavLink key={item.to} to={item.to} className={linkCls} onClick={() => setMobileOpen(false)}>
-                  <Icon name={item.icon} className="h-4.5 w-4.5 shrink-0 opacity-90" />
-                  <span className="truncate">{t(item.labelKey)}</span>
-                  {item.to === '/app/alerts' && openAlerts > 0 && (
-                    <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none">{openAlerts}</span>
-                  )}
-                </NavLink>
-              ))}
+      <nav className="scroll-slim flex-1 space-y-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main menu">
+        {groups.map((group) => {
+          const alertBadge = (item: NavItem) => item.to === '/app/alerts' && openAlerts > 0 && (
+            <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">{openAlerts}</span>
+          )
+
+          // One page only: a plain top-level link, no dropdown.
+          if (!isDropdownGroup(group.items.length)) {
+            const item = group.items[0]
+            return (
+              <NavLink key={group.labelKey} to={item.to} className={topLinkCls} onClick={() => setMobileOpen(false)}>
+                <Icon name={item.icon} className="h-5 w-5 shrink-0" />
+                <span className="truncate">{t(item.labelKey)}</span>
+                {alertBadge(item)}
+              </NavLink>
+            )
+          }
+
+          const isOpen = openGroups.has(group.labelKey)
+          const hasCurrent = current?.group === group.labelKey
+          const hiddenAlerts = !isOpen && openAlerts > 0 && group.items.some((item) => item.to === '/app/alerts')
+          const panelId = `nav-${group.labelKey.replaceAll('.', '-')}`
+          return (
+            <div key={group.labelKey}>
+              <button
+                type="button"
+                onClick={() => onToggleGroup(group.labelKey)}
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${hasCurrent
+                  ? 'text-white'
+                  : 'text-brand-100/85 hover:bg-white/5 hover:text-white'} ${hasCurrent && !isOpen ? 'bg-white/10' : ''}`}
+              >
+                <Icon name={group.icon} className={`h-5 w-5 shrink-0 ${hasCurrent ? 'text-leaf-400' : 'opacity-80'}`} />
+                <span className="truncate">{t(group.labelKey)}</span>
+                {hiddenAlerts && (
+                  <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">{openAlerts}</span>
+                )}
+                <Icon name="chevronDown" className={`ml-auto h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+              </button>
+              <div id={panelId} className={`grid transition-[grid-template-rows] duration-200 ease-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                <div className="overflow-hidden" inert={!isOpen}>
+                  <div className="mb-1 ml-5.5 mt-0.5 space-y-0.5 border-l border-white/10 pl-3">
+                    {group.items.map((item) => (
+                      <NavLink key={item.to} to={item.to} className={subLinkCls} onClick={() => setMobileOpen(false)}>
+                        <Icon name={item.icon} className="h-4 w-4 shrink-0 opacity-80" />
+                        <span className="min-w-0 leading-snug">{t(item.labelKey)}</span>
+                        {alertBadge(item)}
+                      </NavLink>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </nav>
 
       <div className="border-t border-white/10 px-5 py-4 text-[11px] text-brand-300/70">
