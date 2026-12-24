@@ -120,12 +120,15 @@ export function Modal({ title, subtitle, actions, onClose, closeOnBackdrop = tru
   title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; onClose: () => void; closeOnBackdrop?: boolean; children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
   useLayoutEffect(() => {
     const dialog = ref.current
     const previousOverflow = document.body.style.overflow
     dialog?.showModal()
+    // Start focus on the content, not the close button, so no focus ring shows when the window opens.
+    bodyRef.current?.focus()
     document.body.style.overflow = 'hidden'
     return () => {
       dialog?.close()
@@ -154,7 +157,7 @@ export function Modal({ title, subtitle, actions, onClose, closeOnBackdrop = tru
             <Icon name="close" />
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto p-5">{children}</div>
+        <div ref={bodyRef} tabIndex={-1} className="min-h-0 overflow-y-auto p-5 outline-none">{children}</div>
       </div>
     </dialog>
   )

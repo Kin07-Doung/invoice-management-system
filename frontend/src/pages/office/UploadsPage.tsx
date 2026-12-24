@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
 import { toast } from '../../lib/toast'
-import { UploadRowList, UploadRowTiles, UploadStatusBanner } from '../../components/UploadRows'
+import { hasMixedRows, UploadRowList, UploadRowTiles, UploadStatusBanner } from '../../components/UploadRows'
 import { batchStatusLabel, ROW_STATUS_INFO } from '../../lib/uploadRows'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -251,7 +251,6 @@ export default function UploadsPage() {
         <Modal
           title={batch?.file_name ?? 'Upload'}
           subtitle={batch && <>{batch.total_rows} row{batch.total_rows === 1 ? '' : 's'} · uploaded {new Date(batch.created_at).toLocaleString()}{batch.uploader?.name ? ` by ${batch.uploader.name}` : ''}</>}
-          actions={batch && <Badge value={batch.status}>{batchStatusLabel(batch.status)}</Badge>}
           onClose={() => setSelectedId(null)}
         >
           {notices}
@@ -281,7 +280,7 @@ export default function UploadsPage() {
               {batch.total_rows > 0 && (
                 <section className="space-y-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-base font-bold text-slate-900">Rows in this file</h3>
+                    <h3 className="text-base font-bold text-slate-900">Rows in this file <span className="font-medium text-slate-500">({batch.total_rows})</span></h3>
                     {rowStatus && (
                       <p className="text-sm text-slate-600">
                         Showing only <strong>{ROW_STATUS_INFO[rowStatus]?.label ?? rowStatus}</strong> ·{' '}
@@ -290,7 +289,7 @@ export default function UploadsPage() {
                     )}
                   </div>
                   <UploadRowTiles batch={batch} value={rowStatus} onChange={(v) => { setRowStatus(v); setRowPage(1) }} />
-                  {rowsQuery.isLoading ? <Loading /> : <UploadRowList rows={rowsQuery.data?.items ?? []} />}
+                  {rowsQuery.isLoading ? <Loading /> : <UploadRowList rows={rowsQuery.data?.items ?? []} showStatus={hasMixedRows(batch) || rowStatus !== ''} />}
                   <Pagination meta={rowsQuery.data?.meta} onPage={setRowPage} />
                 </section>
               )}

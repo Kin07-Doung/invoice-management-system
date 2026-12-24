@@ -82,3 +82,18 @@ body {
   .table-scroll::-webkit-scrollbar-corner,
   .table-scroll::-webkit-scrollbar-button { display: none; background: transparent; }
 }
+
+/* Column resizing (lib/columnResize.ts): a thin line shows the grab edge on hover; resized tables cut long text with "…".
+   In the base layer so Tailwind classes on a cell (e.g. sticky) still win. */
+@layer base {
+  thead th { position: relative; }
+  thead th::after {
+    content: ''; position: absolute; top: 25%; right: 0; bottom: 25%; width: 2px; border-radius: 1px;
+    background: transparent; transition: background-color 120ms; pointer-events: none;
+  }
+  thead tr:hover th::after { background: var(--color-slate-300); }
+  thead th:last-child::after { display: none; }
+  table[data-resized] th,
+  table[data-resized] td { overflow: hidden; text-overflow: ellipsis; }
+}
+body.is-resizing-column, body.is-resizing-column * { cursor: col-resize !important; user-select: none !important; }

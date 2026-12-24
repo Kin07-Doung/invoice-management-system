@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { batchSummary, detailFields, excelCells, friendlyDate, friendlyMoney, productLines, rowStatusInfo, ROW_STATUS_INFO, withName, type UploadRow } from '../lib/uploadRows'
-import { Badge, Empty, stickyHeadCls, tableScrollCls } from './ui'
+import { Badge, Empty, stickyHeadCls } from './ui'
 import { Icon, type IconName } from './Icon'
 
 interface BatchCounts { status?: string; total_rows?: number; ok_rows?: number; error_rows?: number; duplicate_rows?: number; hold_rows?: number; invoices_created?: number; progress_pct?: number }
@@ -38,49 +38,54 @@ export function UploadStatusBanner({ batch, children }: { batch: BatchCounts & {
   )
 }
 
-const TILE_TONES: Record<string, { num: string; active: string }> = {
-  OK: { num: 'text-leaf-700', active: 'ring-leaf-500 bg-leaf-50' },
-  ERROR: { num: 'text-red-700', active: 'ring-red-500 bg-red-50' },
-  DUPLICATE: { num: 'text-amber-700', active: 'ring-amber-500 bg-amber-50' },
-  HOLD: { num: 'text-orange-700', active: 'ring-orange-500 bg-orange-50' },
+const KIND_TONES: Record<string, string> = {
+  OK: 'text-leaf-700', ERROR: 'text-red-700', DUPLICATE: 'text-amber-700', HOLD: 'text-orange-700',
 }
 
-/** Four count boxes (Ready / Needs fixing / Already in system / On hold). Clicking one shows only those rows. */
+const rowKinds = (batch: BatchCounts): Array<[string, number]> =>
+  ([['OK', batch.ok_rows], ['ERROR', batch.error_rows], ['DUPLICATE', batch.duplicate_rows], ['HOLD', batch.hold_rows]] as Array<[string, number | undefined]>)
+    .map(([status, n]): [string, number] => [status, Number(n ?? 0)])
+    .filter(([, n]) => n > 0)
+
+/** True when the file has rows in more than one state, so the status column and filter are worth showing. */
+export const hasMixedRows = (batch: BatchCounts): boolean => rowKinds(batch).length > 1
+
+/**
+ * Tabs to show only one kind of row ("All 13 · Needs fixing 1 · Already in system 1").
+ * Only kinds that exist are shown, and nothing at all when every row is the same.
+ */
 export function UploadRowTiles({ batch, value, onChange }: { batch: BatchCounts; value: string; onChange: (status: string) => void }) {
-  const tiles: Array<[string, number | undefined]> = [['OK', batch.ok_rows], ['ERROR', batch.error_rows], ['DUPLICATE', batch.duplicate_rows], ['HOLD', batch.hold_rows]]
+  const kinds = rowKinds(batch)
+  if (kinds.length <= 1 && value === '') return null
+  const tab = (status: string, label: string, n: number, tone = 'text-slate-500') => {
+    const active = value === status
+    return (
+      <button key={status || 'all'} type="button" aria-pressed={active} onClick={() => onChange(status)}
+        className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${active ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200' : 'text-slate-600 hover:text-slate-900'}`}>
+        {label}<span className={`tabular-nums font-semibold ${active ? tone : 'text-slate-400'}`}>{n}</span>
+      </button>
+    )
+  }
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label="Show rows">
-      {tiles.map(([status, count]) => {
-        const n = Number(count ?? 0)
-        const active = value === status
-        const tone = TILE_TONES[status]
-        return (
-          <button
-            key={status} type="button" disabled={n === 0} aria-pressed={active}
-            onClick={() => onChange(active ? '' : status)}
-            className={`rounded-xl px-4 py-3 text-left ring-1 ring-inset transition ${active ? `${tone.active} ring-2` : 'bg-white ring-slate-200 hover:bg-slate-50'} disabled:cursor-default disabled:hover:bg-white`}
-          >
-            <p className={`text-3xl font-bold tabular-nums ${n === 0 ? 'text-slate-300' : tone.num}`}>{n}</p>
-            <p className={`text-sm font-semibold ${n === 0 ? 'text-slate-400' : 'text-slate-800'}`}>{status === 'OK' && batch.status === 'CONFIRMED' ? 'Imported' : ROW_STATUS_INFO[status].label}</p>
-          </button>
-        )
-      })}
+    <div className="inline-flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Show rows">
+      {tab('', 'All rows', Number(batch.total_rows ?? 0), 'text-slate-700')}
+      {kinds.map(([status, n]) => tab(status, status === 'OK' && batch.status === 'CONFIRMED' ? 'Imported' : ROW_STATUS_INFO[status].label, n, KIND_TONES[status]))}
     </div>
   )
 }
 
 /** Uploaded Excel rows as a readable table: what will be imported, and what needs fixing. Click a row for all details. */
-export function UploadRowList({ rows }: { rows: UploadRow[] }) {
+export function UploadRowList({ rows, showStatus = true }: { rows: UploadRow[]; showStatus?: boolean }) {
   if (rows.length === 0) return <Empty text="No rows to show." />
   return (
-    <div className={`${tableScrollCls} overflow-x-auto rounded-xl border border-slate-200`}>
+    <div className="overflow-x-auto rounded-xl border border-slate-200">
       {/* One kind of information per column; long names are cut with "…" (full text on hover). */}
       <table className="w-full whitespace-nowrap text-sm leading-5 text-slate-700">
         <thead className={stickyHeadCls}>
           <tr>
             <th className={head}><span className="sr-only">Details</span></th>
             <th className={`${head} text-right`}>Row</th>
-            <th className={head}>Status</th>
+            {showStatus && <th className={head}>Status</th>}
             <th className={head}>Invoice</th>
             <th className={head}>Date</th>
             <th className={head}>Customer</th>
@@ -90,7 +95,7 @@ export function UploadRowList({ rows }: { rows: UploadRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => <UploadRowLine key={row.id} row={row} />)}
+          {rows.map((row) => <UploadRowLine key={row.id} row={row} showStatus={showStatus} />)}
         </tbody>
       </table>
     </div>
@@ -101,7 +106,8 @@ const COLUMN_COUNT = 9
 const head = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-2 text-left align-middle first:pl-3 last:pr-3'
 const cell = 'px-2 py-2.5 align-top first:pl-3 last:pr-3'
 
-function UploadRowLine({ row }: { row: UploadRow }) {
+function UploadRowLine({ row, showStatus }: { row: UploadRow; showStatus: boolean }) {
+  const columnCount = COLUMN_COUNT - (showStatus ? 0 : 1)
   const [open, setOpen] = useState(false)
   const info = rowStatusInfo(row.status, row.invoice_id)
   const m = row.mapped ?? {}
@@ -122,7 +128,7 @@ function UploadRowLine({ row }: { row: UploadRow }) {
           </button>
         </td>
         <td className={`${cell} text-right tabular-nums text-slate-500`}>{row.row_number}</td>
-        <td className={cell}><Badge value={info.badge}>{info.label}</Badge></td>
+        {showStatus && <td className={cell}><Badge value={info.badge}>{info.label}</Badge></td>}
         <td className={cell}>
           <div className="truncate font-medium tabular-nums text-slate-900" title={row.invoice_no ?? undefined}>{row.invoice_no ?? (m.invoice_no as string | undefined) ?? '—'}</div>
         </td>
@@ -146,7 +152,7 @@ function UploadRowLine({ row }: { row: UploadRow }) {
       {(errors.length > 0 || note) && (
         <tr className={isError ? 'bg-red-50/50' : ''}>
           <td />
-          <td colSpan={COLUMN_COUNT - 1} className="whitespace-normal px-2 pb-2 pr-3 pt-0">
+          <td colSpan={columnCount - 1} className="whitespace-normal px-2 pb-2 pr-3 pt-0">
             {errors.length > 0 ? (
               <div className="rounded-md bg-red-100/70 px-2.5 py-1.5 text-red-800">
                 <span className="font-medium">What needs fixing: </span>{errors.join(' · ')}
@@ -159,7 +165,7 @@ function UploadRowLine({ row }: { row: UploadRow }) {
       {open && (
         <tr className="bg-slate-50/70">
           <td />
-          <td colSpan={COLUMN_COUNT - 1} className="whitespace-normal px-2 pb-3 pr-3 pt-1">
+          <td colSpan={columnCount - 1} className="whitespace-normal px-2 pb-3 pr-3 pt-1">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-white p-3 lg:grid-cols-4">
               {(hasData ? detailFields(row) : excelCells(row)).map((f) => (
                 <div key={f.label} className="min-w-0">

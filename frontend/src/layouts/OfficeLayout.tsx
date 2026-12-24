@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { useAuth } from '../context/AuthContext'
 import { fetchList } from '../lib/api'
 import { setLanguage } from '../lib/i18n'
+import { installColumnResize } from '../lib/columnResize'
 import { isDropdownGroup, loadOpenGroups, saveOpenGroups, toggleGroup, withGroupOpen } from '../lib/navGroups'
 
 interface NavItem { to: string; labelKey: string; permission: string; icon: IconName }
@@ -60,6 +61,8 @@ const NAV_GROUPS: NavGroup[] = [
 ]
 
 export default function OfficeLayout() {
+  // Every table in the office app: drag a header's right edge to resize the column.
+  useEffect(() => installColumnResize(document), [])
   const { user, logout, can } = useAuth()
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
