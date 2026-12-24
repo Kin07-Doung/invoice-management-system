@@ -84,13 +84,34 @@ function restoreSaved(root: ParentNode) {
 export function installColumnResize(root: HTMLElement | Document = document): () => void {
   let drag: { table: HTMLTableElement; index: number; startX: number; widths: number[] } | null = null
 
-  /** The column whose right border is under the pointer; the grab zone reaches into both neighbours. */
+  /**
+   * The header cell of the column whose right border is under the pointer. Works on the grid lines of the
+   * header and of the body rows; the grab zone reaches into both neighbouring cells.
+   */
   const edgeCell = (e: MouseEvent): HTMLTableCellElement | null => {
-    const cell = (e.target as Element | null)?.closest?.('thead th') as HTMLTableCellElement | null
-    if (!cell) return null
-    if (onResizeEdge(e.clientX, cell.getBoundingClientRect())) return cell
-    const previous = cell.previousElementSibling as HTMLTableCellElement | null
-    return previous && onResizeEdge(e.clientX, previous.getBoundingClientRect()) ? previous : null
+    const cell = (e.target as Element | null)?.closest?.('th, td') as HTMLTableCellElement | null
+    const table = cell?.closest('table') as HTMLTableElement | null
+    if (!cell || !table?.tHead) return null
+    const row = cell.parentElement as HTMLTableRowElement
+    if (row.classList.contains('no-grid')) return null
+    const headers = headerCells(table)
+    // Column number of each cell in this row, counting cells that span several columns.
+    const cells = Array.from(row.cells)
+    const start = (c: HTMLTableCellElement) => cells.slice(0, cells.indexOf(c)).reduce((n, x) => n + x.colSpan, 0)
+    const pick = (c: HTMLTableCellElement | null) => {
+      if (!c || !onResizeEdge(e.clientX, c.getBoundingClientRect())) return null
+      return headers[start(c) + c.colSpan - 1] ?? null
+    }
+    return pick(cell) ?? pick(cell.previousElementSibling as HTMLTableCellElement | null)
+  }
+
+  /** Show the ↔ pointer on any grid line that can be dragged. */
+  let hovered: HTMLElement | null = null
+  const showCursor = (e: MouseEvent) => {
+    const cell = (e.target as Element | null)?.closest?.('th, td') as HTMLElement | null
+    if (hovered && hovered !== cell) hovered.style.cursor = ''
+    hovered = cell
+    if (cell) cell.style.cursor = edgeCell(e) ? 'col-resize' : ''
   }
 
   const onMove = (e: MouseEvent) => {
@@ -100,8 +121,7 @@ export function installColumnResize(root: HTMLElement | Document = document): ()
       applyWidths(drag.table, widths)
       return
     }
-    const cell = (e.target as Element | null)?.closest?.('thead th') as HTMLTableCellElement | null
-    if (cell) cell.style.cursor = edgeCell(e) ? 'col-resize' : ''
+    showCursor(e)
   }
 
   const onDown = (e: MouseEvent) => {
