@@ -2,6 +2,7 @@ import { useEffect, useState, type FocusEvent, type MouseEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Avatar } from '../components/Avatar'
 import { BrandTile } from '../components/Brand'
 import { Icon, type IconName } from '../components/Icon'
 import { useAuth } from '../context/AuthContext'
@@ -141,8 +142,6 @@ export default function OfficeLayout() {
     `relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${isActive
       ? 'bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:-left-[13px] before:w-0.5 before:rounded-full before:bg-leaf-400'
       : 'text-brand-100/75 hover:bg-white/5 hover:text-white'}`
-
-  const initials = (user?.name ?? '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 
   /** Labels fade out (and are clipped by the narrowing sidebar) while the icons stay in place. */
   const labelFade = (compact: boolean) => `transition-opacity duration-200 ${compact ? 'opacity-0' : 'opacity-100'}`
@@ -289,6 +288,9 @@ export default function OfficeLayout() {
                 <span className="truncate font-medium text-slate-800">{t(current.labelKey)}</span>
               </div>
             )}
+            {!current && location.pathname.startsWith('/app/profile') && (
+              <span className="truncate text-sm font-medium text-slate-800">{t('common.myProfile')}</span>
+            )}
           </div>
 
           <span className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 lg:inline-flex">
@@ -318,7 +320,7 @@ export default function OfficeLayout() {
 
           <details className="group relative">
             <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 hover:bg-slate-100 [&::-webkit-details-marker]:hidden">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-brand-700 text-xs font-semibold text-white">{initials}</span>
+              <Avatar name={user?.name} url={user?.avatar_url} />
               <span className="hidden text-left leading-tight sm:block">
                 <span className="block max-w-36 truncate text-sm font-medium text-slate-800">{user?.name}</span>
                 <span className="block max-w-36 truncate text-xs capitalize text-slate-500">{user?.roles.join(', ')}</span>
@@ -330,6 +332,13 @@ export default function OfficeLayout() {
                 <p className="truncate text-sm font-medium text-slate-800">{user?.name}</p>
                 <p className="truncate text-xs text-slate-500">{user?.email || user?.phone}</p>
               </div>
+              <Link
+                to="/app/profile"
+                onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+              >
+                <Icon name="user" className="h-4 w-4 text-slate-400" />{t('common.myProfile')}
+              </Link>
               <button onClick={onLogout} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50">
                 <Icon name="logout" className="h-4 w-4 text-slate-400" />{t('common.logout')}
               </button>

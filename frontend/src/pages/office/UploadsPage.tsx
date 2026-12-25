@@ -257,6 +257,8 @@ export default function UploadsPage() {
           {notices}
           {batchQuery.isLoading ? <Loading /> : batch ? (
             <div className="space-y-5">
+              {/* No "Import finished" box: the status column already says Imported. Kept only when rows still need fixing. */}
+              {!(batch.status === 'CONFIRMED' && !(batch.error_rows > 0)) && (
               <UploadStatusBanner batch={batch}>
                 {batch.error_rows > 0 && batch.status !== 'CANCELLED' && (
                   <a className={btnSecondary} href={`/api/v1/upload-batches/${batch.id}/errors.xlsx`} target="_blank" rel="noreferrer"><Icon name="download" className="h-4 w-4 shrink-0" />Download rows to fix</a>
@@ -267,6 +269,7 @@ export default function UploadsPage() {
                   </button>
                 )}
               </UploadStatusBanner>
+              )}
               <AiFixHelper key={batch.id} batch={batch} />
 
               {batch.status === 'PARSING' && !batch.progress_pct && batchQuery.dataUpdatedAt - new Date(batch.created_at).getTime() > 30_000 && (

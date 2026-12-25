@@ -11,7 +11,7 @@ const en = {
       group: { overview: 'Overview', orders: 'Orders', delivery: 'Delivery', finance: 'Finance', admin: 'Administration' },
     },
     common: {
-      login: 'Log in', logout: 'Log out', save: 'Save', cancel: 'Cancel', delete: 'Delete',
+      login: 'Log in', logout: 'Log out', myProfile: 'My profile', save: 'Save', cancel: 'Cancel', delete: 'Delete',
       search: 'Search', loading: 'Loading…', actions: 'Actions', status: 'Status', date: 'Date',
       confirm: 'Confirm', approve: 'Approve', print: 'Print', driverApp: 'Driver app',
     },
@@ -29,7 +29,7 @@ const kh = {
       group: { overview: 'ទិដ្ឋភាពទូទៅ', orders: 'ការបញ្ជាទិញ', delivery: 'ការដឹកជញ្ជូន', finance: 'ហិរញ្ញវត្ថុ', admin: 'ការគ្រប់គ្រងប្រព័ន្ធ' },
     },
     common: {
-      login: 'ចូលគណនី', logout: 'ចេញគណនី', save: 'រក្សាទុក', cancel: 'បោះបង់', delete: 'លុប',
+      login: 'ចូលគណនី', logout: 'ចេញគណនី', myProfile: 'ប្រវត្តិរូបរបស់ខ្ញុំ', save: 'រក្សាទុក', cancel: 'បោះបង់', delete: 'លុប',
       search: 'ស្វែងរក', loading: 'កំពុងផ្ទុក…', actions: 'សកម្មភាព', status: 'ស្ថានភាព', date: 'កាលបរិច្ឆេទ',
       confirm: 'បញ្ជាក់', approve: 'អនុម័ត', print: 'បោះពុម្ព', driverApp: 'កម្មវិធីអ្នកបើកបរ',
     },

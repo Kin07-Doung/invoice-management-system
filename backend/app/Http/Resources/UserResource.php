@@ -17,6 +17,10 @@ class UserResource extends JsonResource
             'active' => (bool) $this->active,
             'locale' => $this->locale,
             'telegram_chat_id' => $this->telegram_chat_id,
+            // ?v= changes with each new photo, so browsers never show an old cached one.
+            'avatar_url' => $this->avatar_path
+                ? route('users.avatar', ['user' => $this->id, 'v' => $this->updated_at?->timestamp], false)
+                : null,
             'driver_id' => $this->whenLoaded('driver', fn () => $this->driver?->id),
             'driver_type' => $this->whenLoaded('driver', fn () => $this->driver?->driver_type?->value),
             'driver_type_label' => $this->whenLoaded('driver', fn () => $this->driver?->driver_type?->label()),

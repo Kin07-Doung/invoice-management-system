@@ -16,6 +16,10 @@ const LANES = [
 ] as const
 
 /** A lane shows about five job cards, then its list scrolls on its own (the page does not grow). */
+/** Compact rows for the jobs table (less vertical padding than the default table cell). */
+const jobCell = `${tdCls} py-1.5!`
+const jobNumCell = `${tdNumCls} py-1.5!`
+
 const LANE_LIST_HEIGHT = 'max-h-[min(640px,calc(100dvh-14rem))]'
 
 export default function BoardPage() {
@@ -185,15 +189,16 @@ function JobsTable({ date, type, zoneId }: { date: string; type: string; zoneId:
           <table className="w-full text-sm">
             <thead className={stickyHeadCls}>
               <tr>
-                <th className={thCls}>Invoice</th>
+                {/* Short columns fit their content (w-px); the customer name (or, without it, the invoice) takes the spare width. */}
+                <th className={`${thCls} ${showCustomerColumn ? 'w-px' : ''}`}>Invoice</th>
                 {showCustomerColumn && <th className={thCls}>Customer</th>}
-                {showCustomerColumn && <th className={thCls}>Zone</th>}
-                <th className={thCls}>Type</th>
-                <th className={thCls}>Status</th>
-                <th className={thNumCls}>Attempt</th>
-                <th className={thNumCls}>Cartons</th>
-                <th className={thNumCls}>Weight</th>
-                {showTripColumn && <th className={thCls}>Trip</th>}
+                {showCustomerColumn && <th className={`${thCls} w-px`}>Zone</th>}
+                <th className={`${thCls} w-px`}>Type</th>
+                <th className={`${thCls} w-px`}>Status</th>
+                <th className={`${thNumCls} w-px`}>Attempt</th>
+                <th className={`${thNumCls} w-px`}>Cartons</th>
+                <th className={`${thNumCls} w-px`}>Weight</th>
+                {showTripColumn && <th className={`${thCls} w-px`}>Trip</th>}
               </tr>
             </thead>
             {groups.map((group) => {
@@ -220,18 +225,18 @@ function JobsTable({ date, type, zoneId }: { date: string; type: string; zoneId:
                   )}
                   {!isCollapsed && group.jobs.map((job) => (
                     <tr key={job.id} className={`${rowCls} hover:bg-slate-50/60`}>
-                      <td className={`${tdCls} py-2! ${showGroupRows ? 'pl-11!' : ''}`}>
+                      <td className={`${jobCell} ${showGroupRows ? 'pl-11!' : ''}`}>
                         <span className="font-medium tabular-nums text-slate-900">{job.invoice?.invoice_no ?? '—'}</span>
                       </td>
-                      {showCustomerColumn && <td className={`${tdCls} py-2!`}>{job.invoice?.customer?.name ?? '—'}</td>}
-                      {showCustomerColumn && <td className={`${tdCls} py-2!`}>{job.invoice?.address?.zone?.name ?? '—'}</td>}
-                      <td className={`${tdCls} py-2!`}><Badge value={job.delivery_type} /></td>
-                      <td className={`${tdCls} py-2!`}><Badge value={job.status}>{statusLabel(job.status)}</Badge></td>
-                      <td className={`${tdNumCls} py-2! ${job.attempt_no > 1 ? 'font-semibold text-amber-700' : 'text-slate-400'}`}>{job.attempt_no ?? 1}</td>
-                      <td className={`${tdNumCls} py-2!`}>{num(job.total_cartons, 1)} ctn</td>
-                      <td className={`${tdNumCls} py-2!`}>{num(job.total_kg, 1)} kg</td>
+                      {showCustomerColumn && <td className={`${jobCell} min-w-40 max-w-0 truncate`} title={job.invoice?.customer?.name}>{job.invoice?.customer?.name ?? '—'}</td>}
+                      {showCustomerColumn && <td className={`${jobCell} text-center`}>{job.invoice?.address?.zone?.name ?? '—'}</td>}
+                      <td className={`${jobCell} text-center`}><Badge value={job.delivery_type} /></td>
+                      <td className={`${jobCell} text-center`}><Badge value={job.status}>{statusLabel(job.status)}</Badge></td>
+                      <td className={`${jobNumCell} text-center! ${job.attempt_no > 1 ? 'font-semibold text-amber-700' : 'text-slate-400'}`}>{job.attempt_no ?? 1}</td>
+                      <td className={jobNumCell}>{num(job.total_cartons, 1)} ctn</td>
+                      <td className={jobNumCell}>{num(job.total_kg, 1)} kg</td>
                       {showTripColumn && (
-                        <td className={`${tdCls} whitespace-nowrap py-2!`}>
+                        <td className={`${jobCell} text-center`}>
                           {job.trip
                             ? <Link className="text-brand-700 hover:underline" to={`/app/trips?trip=${job.trip.id}`}>{job.trip.trip_no}</Link>
                             : <span className="text-orange-700">Not on a trip</span>}

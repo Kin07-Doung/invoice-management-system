@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\HolidayController;
 use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\InvoiceReturnController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ProofFileController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RolePermissionController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Api\V1\SettingController;
 use App\Http\Controllers\Api\V1\TripController;
 use App\Http\Controllers\Api\V1\TruckController;
 use App\Http\Controllers\Api\V1\UploadBatchController;
+use App\Http\Controllers\Api\V1\UserAvatarController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\ZoneController;
 use Illuminate\Http\Request;
@@ -41,6 +43,13 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+        Route::get('/users/{user}/avatar', [UserAvatarController::class, 'show'])->name('users.avatar');
+
+        // My profile (every signed-in user, for their own account) ----------------
+        Route::put('/me', [ProfileController::class, 'update']);
+        Route::put('/me/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:10,1');
+        Route::post('/me/avatar', [UserAvatarController::class, 'storeOwn']);
+        Route::delete('/me/avatar', [UserAvatarController::class, 'destroyOwn']);
 
         Route::get('/dashboard/summary', [DashboardController::class, 'summary'])
             ->middleware('permission:dashboard.view');
@@ -223,6 +232,8 @@ Route::prefix('v1')->group(function () {
             Route::put('/users/{user}', [UserController::class, 'update']);
             Route::patch('/users/{user}', [UserController::class, 'update']);
             Route::delete('/users/{user}', [UserController::class, 'destroy']);
+            Route::post('/users/{user}/avatar', [UserAvatarController::class, 'store']);
+            Route::delete('/users/{user}/avatar', [UserAvatarController::class, 'destroy']);
         });
 
         Route::middleware('role:admin')->group(function () {
