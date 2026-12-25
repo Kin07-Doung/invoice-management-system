@@ -19,7 +19,7 @@ class User extends Authenticatable
     /** Roles/permissions are checked against the web guard for both cookie and token auth. */
     protected string $guard_name = 'web';
 
-    protected $fillable = ['name', 'email', 'phone', 'password', 'active', 'locale', 'telegram_chat_id'];
+    protected $fillable = ['name', 'email', 'phone', 'password', 'active', 'locale', 'telegram_chat_id', 'avatar_path'];
 
     protected $hidden = ['password', 'remember_token'];
 

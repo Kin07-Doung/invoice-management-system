@@ -170,7 +170,7 @@ function UploadRowLine({ row, showStatus }: { row: UploadRow; showStatus: boolea
               {(hasData ? detailFields(row) : excelCells(row)).map((f) => (
                 <div key={f.label} className="min-w-0">
                   <dt className="text-xs text-slate-500">{f.label}</dt>
-                  <dd className={`break-words ${f.value === '—' ? 'text-slate-400' : 'text-slate-900'}`}>{f.value}</dd>
+                  <dd className={`wrap-break-word ${f.value === '—' ? 'text-slate-400' : 'text-slate-900'}`}>{f.value}</dd>
                 </div>
               ))}
               {lines.length > 1 && lines.map((line, i) => (

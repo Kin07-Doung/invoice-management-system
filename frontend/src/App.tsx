@@ -17,6 +17,7 @@ import MasterDataPage from './pages/office/MasterDataPage'
 import AlertsPage from './pages/office/AlertsPage'
 import SettingsPage from './pages/office/SettingsPage'
 import UsersPage from './pages/office/UsersPage'
+import ProfilePage from './pages/office/ProfilePage'
 import ReportsPage from './pages/office/ReportsPage'
 
 /** Loaded on demand: the map library is only downloaded when the map page opens. */
@@ -77,6 +78,7 @@ export default function App() {
               <Route path="alerts" element={<AlertsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="users" element={<UsersPage />} />
+              <Route path="profile" element={<ProfilePage />} />
               <Route path="reports" element={<ReportsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

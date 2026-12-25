@@ -71,10 +71,13 @@ export const TRUCK_TYPE_OPTIONS = [
   { value: 'CHILL', label: 'Chill' },
 ]
 
+/** Delivery type codes on jobs and trips: F = Frozen, C = Chill, N = Dry. */
+export const DELIVERY_TYPE_LABELS: Record<string, string> = { F: 'Frozen', C: 'Chill', N: 'Dry' }
+
 export function Badge({ value, children }: { value: string; children?: ReactNode }) {
   const cls = STATUS_STYLES[value] ?? 'bg-slate-100 text-slate-700 ring-slate-300'
   const tone = /text-(\w+)-/.exec(cls)?.[1] ?? 'slate'
-  const label = value === 'F' ? 'Frozen' : value === 'C' ? 'Chill' : value === 'N' ? 'Dry' : (TRUCK_TYPE_LABELS[value] ?? value.replaceAll('_', ' '))
+  const label = DELIVERY_TYPE_LABELS[value] ?? TRUCK_TYPE_LABELS[value] ?? value.replaceAll('_', ' ')
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${cls}`}>
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT_STYLES[tone] ?? 'bg-slate-400'}`} />

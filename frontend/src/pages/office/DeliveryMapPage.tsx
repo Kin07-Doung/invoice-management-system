@@ -139,7 +139,7 @@ export default function DeliveryMapPage() {
       <ErrorBox error={query.error} />
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <Card className="flex max-h-[calc(100dvh-11rem)] min-h-[480px] flex-col overflow-hidden">
+        <Card className="flex max-h-[calc(100dvh-11rem)] min-h-120 flex-col overflow-hidden">
           <div className="border-b border-slate-100 px-4 py-3">
             <p className="text-sm font-semibold text-slate-900">{trips.length} trip(s) · {onRoad} on the road · {finished} finished</p>
             <p className={subCls}>Updates every {REFRESH_MS / 1000} s. Click a trip to zoom to it.</p>
@@ -183,7 +183,7 @@ export default function DeliveryMapPage() {
           )}
         </Card>
 
-        <Card className="relative h-[calc(100dvh-11rem)] min-h-[480px] overflow-hidden">
+        <Card className="relative h-[calc(100dvh-11rem)] min-h-120 overflow-hidden">
           <TripMap data={data} selectedId={selectedId} colorOf={colorOf} fitKey={`${date}|${truckType}`} />
           <MapLegend />
         </Card>
@@ -286,7 +286,7 @@ function TripMap({ data, selectedId, colorOf, fitKey }: {
 function MapLegend() {
   const dot = (bg: string, border = bg) => <span className="inline-block h-3 w-3 rounded-full" style={{ background: bg, border: `2px solid ${border}` }} />
   return (
-    <div className="absolute bottom-3 left-3 z-[400] rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-700 shadow ring-1 ring-slate-200">
+    <div className="absolute bottom-3 left-3 z-400 rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-700 shadow ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1">{dot('#16a34a')} Delivered</span>
         <span className="flex items-center gap-1">{dot('#f59e0b')} At stop</span>

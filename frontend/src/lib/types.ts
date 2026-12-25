@@ -7,6 +7,8 @@ export interface ApiUser {
   roles: string[]
   permissions?: string[]
   telegram_chat_id?: string | null
+  /** Profile photo (API path), or null to show initials. */
+  avatar_url?: string | null
 }
 
 export interface PageMeta {

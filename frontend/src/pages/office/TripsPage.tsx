@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,7 @@ import { statusLabel } from '../../lib/jobGroups'
 import { useAuth } from '../../context/AuthContext'
 import { DateFilter } from '../../components/DateFilter'
 import {
-  Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
+  Badge, btnDanger, DELIVERY_TYPE_LABELS, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
   LoadMeter, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowSelectedCls, subCls, tdCls, btnRow, btnRowPrimary, tdNumCls, thCls, thNumCls, todayLocal,
 } from '../../components/ui'
 
@@ -59,13 +59,14 @@ export default function TripsPage() {
   const allTripsQuery = useQuery({ queryKey: ['trips-move-targets'], queryFn: () => fetchList<any>('/api/v1/trips', { per_page: 100 }) })
 
   const trip = detailQuery.data
-  useEffect(() => {
-    if (trip) {
-      setTruckId(String(trip.truck_id ?? ''))
-      setDriverId(String(trip.driver_id ?? ''))
-      setNotes(trip.notes ?? '')
-    }
-  }, [trip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Fill the edit fields once each time a different trip is opened.
+  const [filledTripId, setFilledTripId] = useState<number | null>(null)
+  if (trip && trip.id !== filledTripId) {
+    setFilledTripId(trip.id)
+    setTruckId(String(trip.truck_id ?? ''))
+    setDriverId(String(trip.driver_id ?? ''))
+    setNotes(trip.notes ?? '')
+  }
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['trips-office'] })
@@ -228,8 +229,7 @@ export default function TripsPage() {
   )
 }
 
-const tripOption = (tr: any) => [tr.trip_no, TYPE_NAMES[tr.delivery_type] ?? tr.delivery_type, tr.truck?.plate_no].filter(Boolean).join(' · ')
-const TYPE_NAMES: Record<string, string> = { F: 'Frozen', C: 'Chill', N: 'Dry' }
+const tripOption = (tr: any) => [tr.trip_no, DELIVERY_TYPE_LABELS[tr.delivery_type] ?? tr.delivery_type, tr.truck?.plate_no].filter(Boolean).join(' · ')
 
 /** One stop: customer header with totals, then its invoices as a table. */
 function StopCard({ stop, canMove, targets, moving, onMoveJob, onMoveStop }: {
@@ -264,7 +264,7 @@ function StopCard({ stop, canMove, targets, moving, onMoveJob, onMoveStop }: {
       </div>
       {jobs.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] table-fixed">
+          <table className="w-full min-w-170 table-fixed">
             <colgroup>
               <col />
               <col className="w-28" />

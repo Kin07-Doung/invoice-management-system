@@ -33,9 +33,9 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-900 via-brand-800 to-brand-950 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-linear-to-br from-brand-900 via-brand-800 to-brand-950 p-4">
       <Card className="relative w-full max-w-md overflow-hidden p-6 pt-8">
-        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-brand-600 via-brand-600 to-leaf-500" />
+        <div className="absolute inset-x-0 top-0 h-1.5 bg-linear-to-r from-brand-600 via-brand-600 to-leaf-500" />
         <div className="flex flex-col items-center text-center">
           <BrandLogo className="h-24 w-auto" />
           <h1 className="mt-5 text-xl font-bold text-brand-800">{t('app.title')}</h1>

@@ -21,7 +21,7 @@ export function DateFilter({ value, onChange, label = 'Date', allowEmpty = false
           <input
             type="date" aria-label={label} value={value} required={!allowEmpty}
             onChange={(e) => onChange(e.target.value || (allowEmpty ? '' : today))}
-            className={`w-[7.5rem] border-0 bg-transparent p-0 text-sm focus:outline-none ${value ? 'text-slate-800' : 'text-slate-400'}`}
+            className={`w-30 border-0 bg-transparent p-0 text-sm focus:outline-none ${value ? 'text-slate-800' : 'text-slate-400'}`}
           />
         </span>
         <button type="button" className={`${arrowCls} border-l border-slate-200`} onClick={() => onChange(shiftDay(day, 1))} aria-label="Next day">
