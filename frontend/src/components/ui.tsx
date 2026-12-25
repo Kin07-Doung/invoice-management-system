@@ -356,7 +356,7 @@ export const labelCls = 'mb-1.5 block text-xs font-medium text-slate-700'
 /** Column name: bold and dark, a little smaller than the values. */
 export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-3 py-2 first:pl-4 last:pr-4 text-center align-middle'
 /** Table value: one piece of information per cell, on one line. */
-export const tdCls = 'px-3 py-2.5 first:pl-4 last:pr-4 text-sm leading-5 text-slate-700 align-middle whitespace-nowrap'
+export const tdCls = 'px-3 py-2.5 first:pl-4 last:pr-4 text-xs leading-5 text-slate-700 align-middle whitespace-nowrap'
 /** Header (centered like every column name) / cell for amounts, quantities and counts: digits right-aligned so they line up. */
 export const thNumCls = thCls
 export const tdNumCls = `${tdCls} whitespace-nowrap text-right tabular-nums`

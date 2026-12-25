@@ -80,7 +80,7 @@ export function UploadRowList({ rows, showStatus = true }: { rows: UploadRow[]; 
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200">
       {/* One kind of information per column; long names are cut with "…" (full text on hover). */}
-      <table className="w-full whitespace-nowrap text-sm leading-5 text-slate-700">
+      <table className="w-full whitespace-nowrap text-xs leading-5 text-slate-700">
         <thead className={stickyHeadCls}>
           <tr>
             <th className={head}><span className="sr-only">Details</span></th>
