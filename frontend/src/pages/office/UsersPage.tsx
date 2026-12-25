@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Avatar } from '../../components/Avatar'
 import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +16,7 @@ const LANGUAGE_NAMES: Record<string, string> = { en: 'English', kh: 'Khmer', km:
 
 export default function UsersPage() {
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState('users')
   const [page, setPage] = useState(1)
@@ -23,6 +24,10 @@ export default function UsersPage() {
   const [driverType, setDriverType] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
+  // Profile photo: chosen file (uploaded when the user is saved), or a request to remove the current one.
+  const [photo, setPhoto] = useState<{ file: File | null; preview: string | null; current: string | null; remove: boolean }>(
+    { file: null, preview: null, current: null, remove: false },
+  )
   const [form, setForm] = useState<Record<string, any>>({
     name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '', truck_id: '',
   })
@@ -40,7 +45,20 @@ export default function UsersPage() {
     queryFn: () => fetchList<any>('/api/v1/users', { page, search: search || undefined, driver_type: driverType || undefined }),
   })
 
+  const choosePhoto = (file: File | undefined) => {
+    if (!file) return
+    if (photo.preview) URL.revokeObjectURL(photo.preview)
+    setPhoto((prev) => ({ ...prev, file, preview: URL.createObjectURL(file), remove: false }))
+  }
+  const removePhoto = () => {
+    if (photo.preview) URL.revokeObjectURL(photo.preview)
+    setPhoto((prev) => ({ ...prev, file: null, preview: null, remove: prev.current !== null }))
+  }
+  const shownPhoto = photo.preview ?? (photo.remove ? null : photo.current)
+
   const reset = () => {
+    if (photo.preview) URL.revokeObjectURL(photo.preview)
+    setPhoto({ file: null, preview: null, current: null, remove: false })
     setEditingId(null)
     setForm({ name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '', truck_id: '' })
   }
@@ -64,7 +82,16 @@ export default function UsersPage() {
       const res = editingId === null
         ? await api.post('/api/v1/users', payload)
         : await api.put(`/api/v1/users/${editingId}`, payload)
-      return res.data.data
+      const saved = res.data.data
+      if (photo.file) {
+        const data = new FormData()
+        data.append('photo', photo.file)
+        await api.post(`/api/v1/users/${saved.id}/avatar`, data)
+      } else if (photo.remove) {
+        await api.delete(`/api/v1/users/${saved.id}/avatar`)
+      }
+      if (saved.id === user?.id && (photo.file || photo.remove)) await refreshUser()
+      return saved
     },
     onSuccess: () => {
       toast.success(editingId === null ? 'User created.' : 'User updated.')
@@ -102,6 +129,7 @@ export default function UsersPage() {
       active: Boolean(u.active), roles: Array.isArray(u.roles) ? u.roles : [], driver_type: u.driver_type ?? '',
       truck_id: u.vehicle?.id ? String(u.vehicle.id) : '',
     })
+    setPhoto({ file: null, preview: null, current: u.avatar_url ?? null, remove: false })
     openForm()
   }
 
@@ -134,6 +162,22 @@ export default function UsersPage() {
         <Modal title={editingId === null ? 'Create user' : 'Edit user'} closeOnBackdrop={false} onClose={closeForm}>
           <ErrorBox error={saveMutation.error} />
           <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="flex items-center gap-4 sm:col-span-2 xl:col-span-3">
+              <Avatar name={form.name} url={shownPhoto} size="lg" />
+              <div>
+                <p className={labelCls}>Profile photo</p>
+                <div className="flex flex-wrap gap-2">
+                  <label className={`${btnSecondary} cursor-pointer`}>
+                    <Icon name="upload" className="h-4 w-4 shrink-0" />{shownPhoto ? 'Change photo' : 'Choose photo'}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { choosePhoto(e.target.files?.[0]); e.target.value = '' }} />
+                  </label>
+                  {shownPhoto && (
+                    <button type="button" className={btnRowDanger} onClick={removePhoto}><Icon name="trash" className="h-4 w-4 shrink-0" />Remove photo</button>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-400">JPG, PNG or WEBP, up to 5 MB. Saved when you click Save user.</p>
+              </div>
+            </div>
             <div><label className={labelCls}>Full name *</label><input className={inputCls} required value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
             <div><label className={labelCls}>Email *</label><input className={inputCls} type="email" required value={form.email} onChange={(e) => set('email', e.target.value)} /></div>
             <div><label className={labelCls}>Phone (login alternative)</label><input className={inputCls} value={form.phone ?? ''} onChange={(e) => set('phone', e.target.value)} /></div>
@@ -213,7 +257,12 @@ export default function UsersPage() {
               <tbody>
                 {(listQuery.data?.items ?? []).map((u: any) => (
                   <tr key={u.id} className={rowCls}>
-                    <td className={tdCls}><span className={strongCls}>{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}</td>
+                    <td className={tdCls}>
+                      <span className="inline-flex items-center gap-2.5">
+                        <Avatar name={u.name} url={u.avatar_url} size="sm" />
+                        <span><span className={strongCls}>{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}</span>
+                      </span>
+                    </td>
                     <td className={tdCls}>{u.vehicle
                       ? <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900"><Icon name="truck" className="h-4 w-4 shrink-0 text-slate-400" />{u.vehicle.plate_no}</span>
                       : (u.roles ?? []).includes('driver') ? <span className="text-xs text-amber-700">No vehicle</span> : <span className="text-slate-400">—</span>}</td>

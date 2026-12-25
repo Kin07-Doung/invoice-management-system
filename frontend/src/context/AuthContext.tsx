@@ -12,6 +12,8 @@ interface AuthContextValue {
   login: (identifier: string, password: string) => Promise<void>
   logout: () => Promise<void>
   can: (permission: string | string[]) => boolean
+  /** Reload the signed-in user (e.g. after changing their own profile photo). */
+  refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -64,6 +66,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const refreshUser = useCallback(async () => {
+    const res = await api.get('/api/v1/me')
+    setUser(res.data.data)
+  }, [])
+
   const can = useCallback((permission: string | string[]) => {
     if (!user) return false
     if (user.roles.includes('admin')) return true
@@ -74,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return list.some((p) => owned.includes(p))
   }, [user])
 
-  return <AuthContext.Provider value={{ user, loading, sessionExpired, login, logout, can }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, loading, sessionExpired, login, logout, can, refreshUser }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth(): AuthContextValue {
