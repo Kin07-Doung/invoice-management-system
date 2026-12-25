@@ -20,6 +20,12 @@ class UserResource extends JsonResource
             'driver_id' => $this->whenLoaded('driver', fn () => $this->driver?->id),
             'driver_type' => $this->whenLoaded('driver', fn () => $this->driver?->driver_type?->value),
             'driver_type_label' => $this->whenLoaded('driver', fn () => $this->driver?->driver_type?->label()),
+            // The vehicle a driver normally drives; deliveries are known by its plate number.
+            'vehicle' => $this->whenLoaded('driver', function () {
+                $truck = $this->driver?->relationLoaded('trucks') ? $this->driver->trucks->sortBy('plate_no')->first() : null;
+
+                return $truck ? ['id' => $truck->id, 'plate_no' => $truck->plate_no, 'truck_type' => $truck->truck_type->value] : null;
+            }),
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('name')->values())
                 ?? $this->getRoleNames()->values(),
             'permissions' => $this->when(

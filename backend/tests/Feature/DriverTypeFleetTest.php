@@ -188,4 +188,43 @@ class DriverTypeFleetTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('driver_type');
         $this->assertSame(TruckType::NORMAL, $driver->fresh()->driver_type);
     }
+
+    public function test_driver_user_is_given_a_vehicle_by_plate_number(): void
+    {
+        $this->actingAsRole(Role::ADMIN);
+        $chill = Truck::factory()->chill()->create(['plate_no' => '2B-9001']);
+        $otherChill = Truck::factory()->chill()->create(['plate_no' => '2B-9002']);
+
+        $id = $this->postJson('/api/v1/users', [
+            'name' => 'Chill Driver', 'email' => 'chill@ckb.test', 'password' => 'password1',
+            'roles' => ['driver'], 'truck_id' => $chill->id,
+        ])->assertCreated()
+            ->assertJsonPath('data.vehicle.plate_no', '2B-9001')
+            ->assertJsonPath('data.driver_type', 'CHILL') // taken from the vehicle when not chosen
+            ->json('data.id');
+        $driver = Driver::where('user_id', $id)->firstOrFail();
+        $this->assertSame($driver->id, $chill->fresh()->default_driver_id);
+
+        // Moving to another vehicle frees the old one.
+        $this->putJson("/api/v1/users/{$id}", ['truck_id' => $otherChill->id])
+            ->assertOk()->assertJsonPath('data.vehicle.plate_no', '2B-9002');
+        $this->assertNull($chill->fresh()->default_driver_id);
+        $this->assertSame($driver->id, $otherChill->fresh()->default_driver_id);
+
+        $this->putJson("/api/v1/users/{$id}", ['truck_id' => null])
+            ->assertOk()->assertJsonPath('data.vehicle', null);
+        $this->assertNull($otherChill->fresh()->default_driver_id);
+    }
+
+    public function test_driver_vehicle_must_match_the_driver_type(): void
+    {
+        $this->actingAsRole(Role::ADMIN);
+        $dry = Truck::factory()->normal()->create(['plate_no' => '2C-9001']);
+
+        $this->postJson('/api/v1/users', [
+            'name' => 'Frozen Driver', 'email' => 'frozen2@ckb.test', 'password' => 'password1',
+            'roles' => ['driver'], 'driver_type' => 'FREEZER', 'truck_id' => $dry->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('truck_id');
+        $this->assertNull($dry->fresh()->default_driver_id);
+    }
 }

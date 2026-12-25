@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1;
 
 use App\Enums\Role;
 use App\Enums\TruckType;
+use App\Models\Truck;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -34,10 +35,12 @@ class StoreUserRequest extends FormRequest
             'roles.*' => ['string', Rule::in(Role::values())],
             // Driver accounts only: Dry (NORMAL), Frozen (FREEZER) or Chill (CHILL).
             'driver_type' => ['nullable', Rule::enum(TruckType::class)],
+            // Driver accounts only: the vehicle (by plate number) this driver normally drives.
+            'truck_id' => ['nullable', 'integer', Rule::exists('trucks', 'id')->whereNull('deleted_at')],
         ];
     }
 
-    /** A new driver type must match the truck the driver is the default driver of. */
+    /** The driver type must match the driver's vehicle: the one chosen now, or the one they already drive. */
     public function after(): array
     {
         return [
@@ -45,6 +48,21 @@ class StoreUserRequest extends FormRequest
                 $type = TruckType::tryFrom((string) $this->input('driver_type'));
                 $user = $this->route('user');
                 $driver = $user instanceof User ? $user->driver : null;
+
+                if ($this->has('truck_id')) {
+                    $vehicle = $this->filled('truck_id') ? Truck::find($this->integer('truck_id')) : null;
+                    $type ??= $driver?->driver_type;
+                    if ($vehicle !== null && $type !== null && $vehicle->truck_type !== $type) {
+                        $validator->errors()->add('truck_id', __('idms.driver_vehicle_type_mismatch', [
+                            'plate' => $vehicle->plate_no,
+                            'truck_type' => $vehicle->truck_type->label(),
+                            'type' => $type->label(),
+                        ]));
+                    }
+
+                    return;
+                }
+
                 $truck = $driver?->conflictingTruck($type);
                 if ($truck !== null) {
                     $validator->errors()->add('driver_type', __('idms.driver_truck_type_conflict', [

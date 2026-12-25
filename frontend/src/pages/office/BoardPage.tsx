@@ -207,8 +207,8 @@ function JobsTable({ date, type, zoneId }: { date: string; type: string; zoneId:
                         <button type="button" onClick={() => toggle(group.key)} aria-expanded={!isCollapsed}
                           className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-left">
                           <Icon name="chevronDown" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} />
-                          <span className={`font-semibold ${unassigned ? 'text-orange-800' : 'text-slate-900'}`}>{group.title}</span>
-                          {group.trip?.truck && <span className="text-slate-600">🚚 {group.trip.truck.plate_no}</span>}
+                          {group.trip?.truck && <span className="font-semibold text-slate-900">🚚 {group.trip.truck.plate_no}</span>}
+                          <span className={unassigned ? 'font-semibold text-orange-800' : group.trip?.truck ? 'text-slate-600' : 'font-semibold text-slate-900'}>{group.title}</span>
                           {group.trip && <span className="text-slate-600">{group.trip.driver?.name ?? 'No driver'}</span>}
                           {group.trip?.status && <Badge value={group.trip.status}>{statusLabel(group.trip.status)}</Badge>}
                           <span className="ml-auto text-xs tabular-nums text-slate-500">

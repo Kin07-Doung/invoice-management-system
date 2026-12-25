@@ -84,13 +84,13 @@ export default function PlanningPage() {
           {tripsQuery.isLoading && !plannedTrips ? <Loading /> : (
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead><tr><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Truck</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Weight</th><th className={thCls}>Status</th></tr></thead>
+                <thead><tr><th className={thCls}>Vehicle</th><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Weight</th><th className={thCls}>Status</th></tr></thead>
                 <tbody>
                   {trips.map((trip: any) => (
                     <tr key={trip.id} className={rowCls}>
+                      <td className={tdCls}><span className="inline-flex items-center gap-1.5 font-semibold text-slate-900"><Icon name="truck" className="h-4 w-4 shrink-0 text-slate-400" />{trip.truck?.plate_no ?? '—'}</span></td>
                       <td className={tdCls}><Link className="font-medium text-brand-700 hover:underline" to={`/app/trips?trip=${trip.id}`}>{trip.trip_no}</Link></td>
                       <td className={tdCls}><Badge value={trip.delivery_type} /></td>
-                      <td className={tdCls}>{trip.truck?.plate_no ?? '—'}</td>
                       <td className={tdCls}>{trip.driver?.name ?? <span className="text-amber-700">No driver</span>}</td>
                       <td className={tdNumCls}>{trip.stops_count ?? trip.stops?.length ?? '—'}</td>
                       <td className={tdNumCls}>{num(trip.planned_cartons)} ctn</td>

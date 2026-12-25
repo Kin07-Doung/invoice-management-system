@@ -52,7 +52,8 @@ const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : St
 
 export default function MasterDataPage() {
   const { t } = useTranslation()
-  const [tab, setTab] = useState('products')
+  // ?tab=trucks opens a tab directly (e.g. from the Users page vehicle field).
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') ?? 'products')
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null)
   const { can } = useAuth()
 

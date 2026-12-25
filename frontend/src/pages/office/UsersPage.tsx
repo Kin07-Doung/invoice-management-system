@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -23,8 +24,16 @@ export default function UsersPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [form, setForm] = useState<Record<string, any>>({
-    name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '',
+    name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '', truck_id: '',
   })
+
+  // Vehicles for the driver form; deliveries are known by plate number.
+  const vehiclesQuery = useQuery({
+    queryKey: ['users-vehicles'],
+    queryFn: () => fetchList<any>('/api/v1/trucks', { per_page: 100, active: 1 }),
+    enabled: showForm && (form.roles ?? []).includes('driver'),
+  })
+  const vehicles: any[] = vehiclesQuery.data?.items ?? []
 
   const listQuery = useQuery({
     queryKey: ['office-users', page, search, driverType],
@@ -33,7 +42,7 @@ export default function UsersPage() {
 
   const reset = () => {
     setEditingId(null)
-    setForm({ name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '' })
+    setForm({ name: '', email: '', phone: '', password: '', locale: 'en', telegram_chat_id: '', active: true, roles: ['sales'], driver_type: '', truck_id: '' })
   }
 
   const saveMutation = useMutation({
@@ -47,7 +56,10 @@ export default function UsersPage() {
         active: Boolean(form.active),
         roles: form.roles,
       }
-      if ((form.roles ?? []).includes('driver')) payload.driver_type = form.driver_type || null
+      if ((form.roles ?? []).includes('driver')) {
+        payload.driver_type = form.driver_type || null
+        payload.truck_id = form.truck_id ? Number(form.truck_id) : null
+      }
       if (form.password) payload.password = form.password
       const res = editingId === null
         ? await api.post('/api/v1/users', payload)
@@ -60,6 +72,7 @@ export default function UsersPage() {
       setShowForm(false)
       void queryClient.invalidateQueries({ queryKey: ['office-users'] })
       void queryClient.invalidateQueries({ queryKey: ['md-drivers'] })
+      void queryClient.invalidateQueries({ queryKey: ['users-vehicles'] })
     },
   })
 
@@ -87,6 +100,7 @@ export default function UsersPage() {
       name: u.name ?? '', email: u.email ?? '', phone: u.phone ?? '', password: '',
       locale: u.locale ?? 'en', telegram_chat_id: u.telegram_chat_id ?? '',
       active: Boolean(u.active), roles: Array.isArray(u.roles) ? u.roles : [], driver_type: u.driver_type ?? '',
+      truck_id: u.vehicle?.id ? String(u.vehicle.id) : '',
     })
     openForm()
   }
@@ -152,6 +166,27 @@ export default function UsersPage() {
                 <p className="mt-1 text-xs text-slate-400">Which cars this driver drives. Trips only go to drivers of the same type.</p>
               </div>
             )}
+            {(form.roles ?? []).includes('driver') && (
+              <div>
+                <label className={labelCls} htmlFor="user-vehicle">Vehicle (plate number)</label>
+                <select id="user-vehicle" className={inputCls} value={form.truck_id ?? ''} onChange={(e) => {
+                  const truck = vehicles.find((t: any) => String(t.id) === e.target.value)
+                  setForm((prev) => ({ ...prev, truck_id: e.target.value, driver_type: prev.driver_type || truck?.truck_type || '' }))
+                }}>
+                  <option value="">— No vehicle —</option>
+                  {vehicles
+                    .filter((t: any) => !form.driver_type || t.truck_type === form.driver_type || String(t.id) === String(form.truck_id))
+                    .map((t: any) => (
+                      <option key={t.id} value={t.id}>
+                        {t.plate_no} · {t.truck_type_label ?? TRUCK_TYPE_LABELS[t.truck_type]}
+                        {t.default_driver && t.default_driver.user_id !== editingId ? ` (now: ${t.default_driver.name})` : ''}
+                      </option>
+                    ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-400">Pick the vehicle this driver uses. To change a plate number or add a new vehicle, go to{' '}
+                  <Link to="/app/master?tab=trucks" className="font-medium text-brand-700 hover:underline">Master Data → Trucks</Link>.</p>
+              </div>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={Boolean(form.active)} onChange={(e) => set('active', e.target.checked)} /> Active
             </label>
@@ -174,11 +209,14 @@ export default function UsersPage() {
         {listQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>Name</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>Language</th><th className={thCls}>Roles</th><th className={thCls}>Driver type</th><th className={thCls}>Active</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th className={thCls}>Name</th><th className={thCls}>Vehicle</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>Language</th><th className={thCls}>Roles</th><th className={thCls}>Driver type</th><th className={thCls}>Active</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {(listQuery.data?.items ?? []).map((u: any) => (
                   <tr key={u.id} className={rowCls}>
                     <td className={tdCls}><span className={strongCls}>{u.name}</span>{user?.id === u.id && <span className="ml-1 text-xs text-slate-400">(you)</span>}</td>
+                    <td className={tdCls}>{u.vehicle
+                      ? <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900"><Icon name="truck" className="h-4 w-4 shrink-0 text-slate-400" />{u.vehicle.plate_no}</span>
+                      : (u.roles ?? []).includes('driver') ? <span className="text-xs text-amber-700">No vehicle</span> : <span className="text-slate-400">—</span>}</td>
                     <td className={tdCls}>{u.email}</td>
                     <td className={tdCls}>{u.phone || '—'}</td>
                     <td className={tdCls}>{LANGUAGE_NAMES[u.locale] ?? u.locale ?? '—'}</td>
@@ -195,7 +233,7 @@ export default function UsersPage() {
                     </td>
                   </tr>
                 ))}
-                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={8}><Empty text="No users found." /></td></tr>}
+                {(listQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={9}><Empty text="No users found." /></td></tr>}
               </tbody>
             </table>
           </div>
