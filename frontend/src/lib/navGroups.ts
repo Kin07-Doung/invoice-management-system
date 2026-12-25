@@ -39,3 +39,22 @@ export function withGroupOpen(open: Set<string>, key: string | undefined): Set<s
   if (!key || open.has(key)) return open
   return new Set(open).add(key)
 }
+
+/** Desktop sidebar shown as icons only, remembered across reloads. */
+const COLLAPSED_KEY = 'idms_sidebar_collapsed'
+
+export function loadSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function saveSidebarCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0')
+  } catch {
+    // Storage blocked: the sidebar still toggles, it just is not remembered.
+  }
+}

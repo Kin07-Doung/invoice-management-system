@@ -89,6 +89,13 @@ class InvoiceRowsImport implements ToCollection, WithChunkReading
             foreach ($this->fieldIndex as $field => $index) {
                 $mapped[$field] = $row[$index] ?? null;
             }
+            // Corrections accepted in the upload review (e.g. a mistyped customer code → the right one).
+            foreach ((array) ($this->batch->code_fixes ?? []) as $field => $replacements) {
+                $value = trim((string) ($mapped[$field] ?? ''));
+                if ($value !== '' && isset($replacements[$value])) {
+                    $mapped[$field] = $replacements[$value];
+                }
+            }
             $result = $this->validator->validate($mapped);
 
             $pending[] = [

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList, fetchOne } from '../../lib/api'
 import { toast } from '../../lib/toast'
+import { AiFixHelper } from '../../components/AiFixHelper'
 import { hasMixedRows, UploadRowList, UploadRowTiles, UploadStatusBanner } from '../../components/UploadRows'
 import { batchStatusLabel, ROW_STATUS_INFO } from '../../lib/uploadRows'
 import { useAuth } from '../../context/AuthContext'
@@ -266,6 +267,7 @@ export default function UploadsPage() {
                   </button>
                 )}
               </UploadStatusBanner>
+              <AiFixHelper key={batch.id} batch={batch} />
 
               {batch.status === 'PARSING' && !batch.progress_pct && batchQuery.dataUpdatedAt - new Date(batch.created_at).getTime() > 30_000 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[15px] text-amber-900">

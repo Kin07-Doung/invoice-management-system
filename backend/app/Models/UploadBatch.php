@@ -14,12 +14,12 @@ class UploadBatch extends Model
 
     protected $fillable = [
         'file_name', 'storage_path', 'excel_mapping_id', 'uploaded_by', 'total_rows', 'ok_rows', 'error_rows',
-        'duplicate_rows', 'hold_rows', 'invoices_created', 'status', 'progress_pct', 'failure_message', 'column_matches', 'confirmed_at', 'confirmed_by',
+        'duplicate_rows', 'hold_rows', 'invoices_created', 'status', 'progress_pct', 'failure_message', 'column_matches', 'code_fixes', 'confirmed_at', 'confirmed_by',
     ];
 
     protected function casts(): array
     {
-        return ['status' => UploadBatchStatus::class, 'confirmed_at' => 'datetime', 'column_matches' => 'array'];
+        return ['status' => UploadBatchStatus::class, 'confirmed_at' => 'datetime', 'column_matches' => 'array', 'code_fixes' => 'array'];
     }
 
     public function rows(): HasMany

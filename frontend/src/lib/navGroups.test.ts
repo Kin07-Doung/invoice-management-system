@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { isDropdownGroup, loadOpenGroups, saveOpenGroups, toggleGroup, withGroupOpen } from './navGroups'
+import { isDropdownGroup, loadOpenGroups, loadSidebarCollapsed, saveOpenGroups, saveSidebarCollapsed, toggleGroup, withGroupOpen } from './navGroups'
 
 describe('sidebar dropdown sections', () => {
   beforeEach(() => window.localStorage.clear())
@@ -31,5 +31,17 @@ describe('sidebar dropdown sections', () => {
     expect([...(loadOpenGroups() ?? [])]).toEqual(['nav.group.delivery'])
     window.localStorage.setItem('idms_nav_open_groups', 'not json')
     expect(loadOpenGroups()).toBeNull()
+  })
+})
+
+describe('collapsed sidebar', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  it('starts expanded and remembers the choice', () => {
+    expect(loadSidebarCollapsed()).toBe(false)
+    saveSidebarCollapsed(true)
+    expect(loadSidebarCollapsed()).toBe(true)
+    saveSidebarCollapsed(false)
+    expect(loadSidebarCollapsed()).toBe(false)
   })
 })

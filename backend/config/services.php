@@ -18,6 +18,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'anthropic' => [
+        'key' => env('IDMS_ANTHROPIC_API_KEY'),
+        'model' => env('IDMS_ANTHROPIC_MODEL', 'claude-opus-5-6'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

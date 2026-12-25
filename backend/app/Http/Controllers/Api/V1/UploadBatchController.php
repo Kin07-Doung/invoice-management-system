@@ -20,6 +20,7 @@ use App\Models\StatusHistory;
 use App\Models\UploadBatch;
 use App\Models\UploadRow;
 use App\Services\Upload\ConfirmImportService;
+use App\Services\Upload\FixSuggestionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -128,6 +129,26 @@ class UploadBatchController extends Controller
             'invoices_created' => $created,
             'batch' => new UploadBatchResource($uploadBatch->fresh()),
         ]]);
+    }
+
+    /** Ask the AI which existing customer/product each unknown code in this upload most likely means. */
+    public function fixSuggestions(UploadBatch $uploadBatch, FixSuggestionService $fixes): JsonResponse
+    {
+        return response()->json(['data' => $fixes->suggest($uploadBatch)]);
+    }
+
+    /** Accept a fix (unknown code → existing code) and check the file again. */
+    public function applyFix(Request $request, UploadBatch $uploadBatch, FixSuggestionService $fixes): JsonResponse
+    {
+        $data = $request->validate([
+            'kind' => ['required', 'in:customer,item'],
+            'from' => ['required', 'string', 'max:100'],
+            'to' => ['required', 'string', 'max:100'],
+        ]);
+
+        $batch = $fixes->apply($uploadBatch, $data['kind'], $data['from'], $data['to']);
+
+        return response()->json(['data' => new UploadBatchResource($batch)]);
     }
 
     public function cancel(UploadBatch $uploadBatch): JsonResponse

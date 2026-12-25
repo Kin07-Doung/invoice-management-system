@@ -132,6 +132,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/upload-batches/{uploadBatch}/errors.xlsx', [UploadBatchController::class, 'errors']);
             Route::post('/upload-batches/{uploadBatch}/confirm', [UploadBatchController::class, 'confirm']);
             Route::post('/upload-batches/{uploadBatch}/cancel', [UploadBatchController::class, 'cancel']);
+            Route::post('/upload-batches/{uploadBatch}/fix-suggestions', [UploadBatchController::class, 'fixSuggestions'])->middleware('throttle:10,1');
+            Route::post('/upload-batches/{uploadBatch}/fixes', [UploadBatchController::class, 'applyFix']);
             Route::delete('/upload-batches/{uploadBatch}', [UploadBatchController::class, 'destroy']);
         });
 

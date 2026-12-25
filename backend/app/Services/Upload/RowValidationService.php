@@ -199,7 +199,7 @@ class RowValidationService
         // customer + address
         $customer = $data['customer_code'] !== '' ? $this->customer($data['customer_code']) : null;
         if ($data['customer_code'] !== '' && $customer === null) {
-            $errors[] = 'Unknown customer — add customer first.';
+            $errors[] = FixSuggestionService::UNKNOWN_CUSTOMER;
         } elseif ($customer !== null && ! $customer->active) {
             $errors[] = 'Customer is inactive.';
         }
@@ -220,7 +220,7 @@ class RowValidationService
         if (! $hasLinesJson && $data['item_code'] !== '') {
             $product = $this->product($data['item_code']);
             if ($product === null) {
-                $errors[] = 'Unknown item.';
+                $errors[] = FixSuggestionService::UNKNOWN_ITEM;
             } elseif ($product->delivery_type === null) {
                 $errors[] = "Set product type F/C/N for item {$data['item_code']}.";
             }
