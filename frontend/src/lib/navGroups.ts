@@ -26,18 +26,22 @@ export function saveOpenGroups(open: Set<string>): void {
   }
 }
 
-/** Open or close one section and return the new set (the input is not changed). */
+/**
+ * Open or close one section and return the new set (the input is not changed).
+ * Only one section is open at a time: opening a section closes the others.
+ */
 export function toggleGroup(open: Set<string>, key: string): Set<string> {
-  const next = new Set(open)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  return next
+  return open.has(key) ? new Set() : new Set([key])
 }
 
-/** Make sure the section of the current page is open (returns the same set when it already is). */
+/**
+ * Make sure the section of the current page is the open one (closing any other).
+ * Returns the same set when it already is; with no section, keeps at most one open.
+ */
 export function withGroupOpen(open: Set<string>, key: string | undefined): Set<string> {
-  if (!key || open.has(key)) return open
-  return new Set(open).add(key)
+  if (!key) return open.size <= 1 ? open : new Set([...open].slice(0, 1))
+  if (open.size === 1 && open.has(key)) return open
+  return new Set([key])
 }
 
 /** Desktop sidebar shown as icons only, remembered across reloads. */

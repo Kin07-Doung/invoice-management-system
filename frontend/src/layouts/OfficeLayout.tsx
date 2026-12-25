@@ -89,8 +89,8 @@ export default function OfficeLayout() {
   const current = groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.labelKey })))
     .find((item) => location.pathname.startsWith(item.to))
 
-  // Sidebar sections with more than one page are dropdowns. First visit: only the current page's
-  // section is open; after that the user's choice is remembered. Going to a page opens its section.
+  // Sidebar sections with more than one page are dropdowns, one open at a time: opening a section
+  // closes the others. Going to a page opens its section; the open section is remembered.
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => withGroupOpen(loadOpenGroups() ?? new Set(), current?.group))
   const [seenGroup, setSeenGroup] = useState(current?.group)
   if (current?.group !== seenGroup) {

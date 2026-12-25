@@ -9,20 +9,21 @@ describe('sidebar dropdown sections', () => {
     expect(isDropdownGroup(2)).toBe(true)
   })
 
-  it('toggles a section open and closed without changing the input', () => {
+  it('keeps only the clicked section open, and closes it on a second click', () => {
     const start = new Set(['nav.group.orders'])
     const opened = toggleGroup(start, 'nav.group.delivery')
-    expect([...opened].sort()).toEqual(['nav.group.delivery', 'nav.group.orders'])
-    expect(start.has('nav.group.delivery')).toBe(false)
-    expect(toggleGroup(opened, 'nav.group.orders').has('nav.group.orders')).toBe(false)
+    expect([...opened]).toEqual(['nav.group.delivery'])
+    expect(start.has('nav.group.orders')).toBe(true) // input not changed
+    expect(toggleGroup(opened, 'nav.group.delivery').size).toBe(0)
   })
 
-  it('opens the section of the current page', () => {
+  it('opens only the section of the current page', () => {
     const open = new Set<string>()
-    expect(withGroupOpen(open, 'nav.group.finance').has('nav.group.finance')).toBe(true)
+    expect([...withGroupOpen(new Set(['nav.group.orders']), 'nav.group.finance')]).toEqual(['nav.group.finance'])
     const already = new Set(['nav.group.finance'])
     expect(withGroupOpen(already, 'nav.group.finance')).toBe(already)
     expect(withGroupOpen(open, undefined)).toBe(open)
+    expect(withGroupOpen(new Set(['nav.group.orders', 'nav.group.finance']), undefined).size).toBe(1)
   })
 
   it('remembers open sections across reloads', () => {
