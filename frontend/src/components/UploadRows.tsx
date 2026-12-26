@@ -166,20 +166,31 @@ function UploadRowLine({ row, showStatus }: { row: UploadRow; showStatus: boolea
         <tr className="no-grid bg-slate-50/70">
           <td />
           <td colSpan={columnCount - 1} className="whitespace-normal px-2 pb-3 pr-3 pt-1">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-white p-3 lg:grid-cols-4">
-              {(hasData ? detailFields(row) : excelCells(row)).map((f) => (
-                <div key={f.label} className="min-w-0">
-                  <dt className="text-xs text-slate-500">{f.label}</dt>
-                  <dd className={`break-words ${f.value === '—' ? 'text-slate-400' : 'text-slate-900'}`}>{f.value}</dd>
+            <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+              <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
+                {(hasData ? detailFields(row) : excelCells(row)).filter((f) => f.value !== '—').map((f) => (
+                  <div key={f.label} className="min-w-0">
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{f.label}</dt>
+                    <dd className="mt-0.5 wrap-break-word leading-snug text-slate-900">{f.value}</dd>
+                    {f.code && <dd className="mt-1"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] tabular-nums text-slate-500">{f.code}</span></dd>}
+                  </div>
+                ))}
+              </dl>
+              {lines.length > 1 && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Products in this invoice</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {lines.map((line, i) => (
+                      <li key={i} className="flex gap-3 text-slate-900">
+                        <span className="min-w-0 flex-1 truncate">{line.name ?? line.code}</span>
+                        <span className="tabular-nums text-slate-600">{line.qty}</span>
+                        {line.amount !== '—' && <span className="w-20 text-right tabular-nums">{line.amount}</span>}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              ))}
-              {lines.length > 1 && lines.map((line, i) => (
-                <div key={`line-${i}`} className="min-w-0">
-                  <dt className="text-xs text-slate-500">Product line {i + 1}</dt>
-                  <dd className="text-slate-900">{line.product} × {line.qty}{line.amount !== '—' ? ` · ${line.amount}` : ''}</dd>
-                </div>
-              ))}
-            </dl>
+              )}
+            </div>
           </td>
         </tr>
       )}

@@ -17,17 +17,15 @@ const row = (over: Partial<UploadRow> = {}): UploadRow => ({
 })
 
 describe('upload row in plain language', () => {
-  it('labels every value and shows names next to codes', () => {
-    const fields = Object.fromEntries(detailFields(row()).map((f) => [f.label, f.value]))
-    expect(fields).toMatchObject({
-      'Invoice date': '19 Dec 2026',
-      Customer: 'Seoul Garden Restaurant (CUST-001)',
-      'Delivery branch': 'Main branch (CUST-001-MAIN)',
-      Payment: 'Credit',
-      'Invoice total': '$150.00',
-      Note: 'Deliver before 10:00',
-      Gate: 'Gate B',
-    })
+  it('shows only details the row does not already show, with names and their codes kept apart', () => {
+    const fields = detailFields(row())
+    expect(fields).toEqual([
+      { label: 'Customer', value: 'Seoul Garden Restaurant', code: 'CUST-001' },
+      { label: 'Delivery branch', value: 'Main branch', code: 'CUST-001-MAIN' },
+      { label: 'Payment', value: 'Credit' },
+      { label: 'Note', value: 'Deliver before 10:00' },
+      { label: 'Gate', value: 'Gate B' },
+    ])
   })
 
   it('describes the product line with name, quantity and amount', () => {
@@ -44,7 +42,7 @@ describe('upload row in plain language', () => {
     expect(friendlyMoney('')).toBe('—')
     const fields = Object.fromEntries(detailFields(row({ lookup: undefined, mapped: { customer_code: 'X-9' } })).map((f) => [f.label, f.value]))
     expect(fields.Customer).toBe('X-9')
-    expect(fields['Invoice date']).toBe('—')
+    expect(fields.Payment).toBe('—')
   })
 
   it('uses everyday words for row statuses and keeps the Excel cells for unreadable rows', () => {

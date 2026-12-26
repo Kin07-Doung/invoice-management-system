@@ -58,7 +58,8 @@ export function withName(code: unknown, name: string | null | undefined): string
   return name ? `${name} (${String(code)})` : String(code)
 }
 
-export interface DetailField { label: string; value: string }
+/** One detail of an uploaded row; `code` is the Excel code shown as a small tag next to the name. */
+export interface DetailField { label: string; value: string; code?: string }
 
 /** `product` is "Name (CODE)" for text; `name` and `code` let a table show them on two lines. */
 export interface ProductLine { product: string; name: string | null; code: string | null; qty: string; amount: string }
@@ -80,16 +81,19 @@ export function productLines(row: UploadRow): ProductLine[] {
 }
 
 /** Every value of the row with a friendly label, in a sensible reading order. Empty values show "—". */
+function nameAndCode(label: string, code: unknown, name: string | null | undefined): DetailField {
+  if (isEmpty(code)) return { label, value: '—' }
+  return name ? { label, value: name, code: String(code) } : { label, value: String(code) }
+}
+
 export function detailFields(row: UploadRow): DetailField[] {
   const m = row.mapped ?? {}
   const lookup = row.lookup
+  // Invoice number, date, product, quantity and amount are already in the row itself, so they are not repeated here.
   const fields: DetailField[] = [
-    { label: 'Invoice number', value: isEmpty(m.invoice_no ?? row.invoice_no) ? '—' : String(m.invoice_no ?? row.invoice_no) },
-    { label: 'Invoice date', value: friendlyDate(m.invoice_date) },
-    { label: 'Customer', value: withName(m.customer_code, lookup?.customer) },
-    { label: 'Delivery branch', value: withName(m.address_code, lookup?.branch) },
+    nameAndCode('Customer', m.customer_code, lookup?.customer),
+    nameAndCode('Delivery branch', m.address_code, lookup?.branch),
     { label: 'Payment', value: isEmpty(m.payment_terms) ? '—' : (PAYMENT_LABELS[String(m.payment_terms)] ?? String(m.payment_terms)) },
-    { label: 'Invoice total', value: friendlyMoney(m.amount) },
     { label: 'Note', value: isEmpty(m.remarks) ? '—' : String(m.remarks) },
   ]
   const custom = (m.custom_fields && typeof m.custom_fields === 'object' && !Array.isArray(m.custom_fields))
