@@ -69,8 +69,25 @@ export function countByStatus(jobs: BoardJob[]): Record<string, number> {
   return counts
 }
 
+/** Status codes whose everyday wording is not just the code in lower case. */
+const STATUS_WORDS: Record<string, string> = {
+  ON_ROAD: 'On the road',
+  ON_TRIP: 'On a trip',
+  VALIDATED: 'Waiting for import',
+  CONFIRMED: 'Imported',
+  PARSING: 'Checking file',
+  ERROR: 'Needs fixing',
+  DUPLICATE: 'Already in system',
+  HOLD: 'On hold',
+  OK: 'Ready',
+  DONE: 'Done',
+  UPLOAD_ISSUES: 'Upload problems',
+  STOP_FAILED: 'Delivery failed',
+}
+
 /** "OUT_FOR_DELIVERY" → "Out for delivery" */
 export function statusLabel(status: string): string {
+  if (STATUS_WORDS[status]) return STATUS_WORDS[status]
   const words = status.toLowerCase().replaceAll('_', ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }

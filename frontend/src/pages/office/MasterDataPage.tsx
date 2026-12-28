@@ -7,10 +7,7 @@ import { CustomFieldInput, ManageColumnsButton } from '../../components/CustomCo
 import { arrangeColumns, formatCustomValue, useCustomColumns, type CustomColumnTable } from '../../lib/customColumns'
 import { useAuth } from '../../context/AuthContext'
 import { Icon } from '../../components/Icon'
-import {
-  Badge, btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, TRUCK_TYPE_LABELS, TRUCK_TYPE_OPTIONS,
-  btnRow, btnRowDanger, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowCls, strongCls, Tabs, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls,
-} from '../../components/ui'
+import { Badge, btnDanger, btnPrimary, btnRow, btnRowDanger, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowCls, strongCls, Tabs, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls, TRUCK_TYPE_LABELS, TRUCK_TYPE_OPTIONS } from '../../components/ui'
 
 /** Stable fallback so memos keyed on list data do not recompute every render while loading. */
 const NO_ITEMS: any[] = []

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\JobStatus;
+use App\Exports\ReportSummaryExport;
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryJob;
 use App\Models\ProductReturn;
@@ -10,14 +11,32 @@ use App\Models\Trip;
 use App\Support\BusinessTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Phase 4 preview: headline KPIs. Full report screens + Excel export land in Phase 4.
+ * Headline KPIs for a date range, on screen (summary) or as an Excel workbook (download).
  */
 class ReportController extends Controller
 {
     public function summary(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->build($request)]);
+    }
+
+    public function download(Request $request): BinaryFileResponse
+    {
+        $report = $this->build($request);
+
+        return Excel::download(new ReportSummaryExport($report), 'report-'.$report['from'].'-to-'.$report['to'].'.xlsx');
+    }
+
+    /**
+     * @return array{from: string, to: string, jobs_by_status: Collection<string, int>, on_time_pct: float|null, returns_by_product: Collection<int, array{item_code: string, name: string, qty: float}>, driver_performance: Collection<int, array{driver_id: int|null, driver_name: string|null, trips: int, completed_trips: int}>}
+     */
+    private function build(Request $request): array
     {
         $to = $request->query('to') ?: BusinessTime::today()->toDateString();
         $from = $request->query('from') ?: BusinessTime::today()->subDays(29)->toDateString();
@@ -65,13 +84,13 @@ class ReportController extends Controller
                 'completed_trips' => (int) $r->completed_trips,
             ]);
 
-        return response()->json(['data' => [
+        return [
             'from' => $from,
             'to' => $to,
             'jobs_by_status' => $statusCounts,
             'on_time_pct' => $deliveredTotal > 0 ? round($onTime / $deliveredTotal * 100, 1) : null,
             'returns_by_product' => $returnsByProduct,
             'driver_performance' => $driverPerformance,
-        ]]);
+        ];
     }
 }

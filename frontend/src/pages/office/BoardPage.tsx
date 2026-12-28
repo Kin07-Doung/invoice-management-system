@@ -7,7 +7,7 @@ import { useFleetSummary } from '../../lib/fleet'
 import { countByStatus, groupJobs, statusLabel, type BoardJob, type JobGrouping } from '../../lib/jobGroups'
 import { Icon } from '../../components/Icon'
 import { DateFilter } from '../../components/DateFilter'
-import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, rowCls, stickyHeadCls, subCls, tableScrollCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { Badge, Card, Empty, ErrorBox, fmtDate, inputCls, Loading, num, PageHeader, Pagination, rowCls, stickyHeadCls, subCls, tableScrollCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 const LANES = [
   { type: 'F', truckType: 'FREEZER', title: 'Frozen', accent: 'border-t-sky-400', head: 'bg-sky-50' },
@@ -45,7 +45,7 @@ export default function BoardPage() {
     <div>
       <PageHeader
         title={t('nav.board')}
-        subtitle="Scheduled jobs for the day, grouped by temperature lane and status."
+        subtitle="Every delivery for the day, split into Frozen, Chill and Dry."
         actions={(
           <>
             <DateFilter value={date} onChange={setDate} label="Delivery date" />
@@ -90,8 +90,8 @@ export default function BoardPage() {
                               </div>
                               <p className="text-xs tabular-nums text-slate-500">{job.invoice?.invoice_no}</p>
                               <p className="mt-1 truncate text-xs text-slate-500" title={job.invoice?.address?.address_text}>{job.invoice?.address?.address_text ?? ''}</p>
-                              <p className="mt-1 text-xs tabular-nums text-slate-600">{num(job.total_cartons)} ctn · {num(job.total_kg, 2)} kg · Attempt {job.attempt_no}</p>
-                              {job.trip && <p className="mt-1 text-xs text-slate-500">Trip {job.trip.trip_no} · {job.trip.status?.replaceAll('_', ' ')}</p>}
+                              <p className="mt-1 text-xs tabular-nums text-slate-600">{num(job.total_cartons, 1)} ctn · {num(job.total_kg, 2)} kg · Attempt {job.attempt_no}</p>
+                              {job.trip && <p className="mt-1 text-xs text-slate-500">Trip {job.trip.trip_no} · {job.trip.status ? statusLabel(job.trip.status) : ''}</p>}
                             </div>
                           ))}
                         </div>
@@ -172,7 +172,7 @@ function JobsTable({ date, type, zoneId }: { date: string; type: string; zoneId:
           ))}
         </div>
       )}>
-        All jobs for {date}
+        All jobs for {fmtDate(date)}
       </TableTitle>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">

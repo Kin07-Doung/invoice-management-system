@@ -288,7 +288,7 @@ function TripRunner({ trip, onChanged }: { trip: any; onChanged: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold">{trip.trip_no}</h2>
-            <p className="text-sm text-slate-500">{trip.truck?.plate_no ?? '—'} · {trip.truck?.truck_type ?? ''} · {num(trip.planned_cartons)} cartons</p>
+            <p className="text-sm text-slate-500">{trip.truck?.plate_no ?? '—'} · {trip.truck?.truck_type ?? ''} · {num(trip.planned_cartons, 1)} cartons</p>
           </div>
           <Badge value={trip.status} />
         </div>
@@ -562,7 +562,7 @@ function StopCard({ stop, tripStatus, onChanged }: { stop: any; tripStatus: stri
                 {lines.map((l) => (
                   <p key={l.product_id}>{l.name} × {num(l.qty, 2)}</p>
                 ))}
-                {lines.length === 0 && <p className="text-slate-400">{num(job.total_cartons)} cartons · {num(job.total_kg, 2)} kg</p>}
+                {lines.length === 0 && <p className="text-slate-400">{num(job.total_cartons, 1)} cartons · {num(job.total_kg, 2)} kg</p>}
               </div>
 
               {editable && (

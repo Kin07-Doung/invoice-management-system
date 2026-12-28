@@ -8,10 +8,7 @@ import { toast } from '../../lib/toast'
 import { useAuth } from '../../context/AuthContext'
 import { FleetCapacity } from '../../components/FleetCapacity'
 import { DateFilter } from '../../components/DateFilter'
-import {
-  Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading,
-  num, PageHeader, rowCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
-} from '../../components/ui'
+import { Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, fmtDate, inputCls, labelCls, Loading, num, PageHeader, rowCls, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 export default function PlanningPage() {
   const { t } = useTranslation()
@@ -38,7 +35,7 @@ export default function PlanningPage() {
     },
     onSuccess: (trips) => {
       setPlannedTrips(Array.isArray(trips) ? trips : [])
-      toast.success(`Planning complete for ${date}: ${(trips ?? []).length} trip(s) created/updated. Review them under Trips before approving.`)
+      toast.success(`Planning complete for ${fmtDate(date)}: ${(trips ?? []).length} trip(s) created/updated. Review them under Trips before approving.`)
       void queryClient.invalidateQueries({ queryKey: ['planning-trips', date] })
       void queryClient.invalidateQueries({ queryKey: ['planning-unassigned', date] })
       void queryClient.invalidateQueries({ queryKey: ['fleet-summary', date] })
@@ -51,7 +48,7 @@ export default function PlanningPage() {
     <div>
       <PageHeader
         title={t('nav.planning')}
-        subtitle="Run the planner for a date: scheduled jobs are grouped by zone and loaded onto compatible trucks."
+        subtitle="Pick a date and click Run trip planning. The system puts the day's deliveries onto trucks for you."
         actions={<Link to="/app/trips" className={btnSecondary}><Icon name="truck" className="h-4 w-4 shrink-0" />Open trips</Link>}
       />
       <ErrorBox error={planMutation.error ?? tripsQuery.error} />
@@ -64,8 +61,8 @@ export default function PlanningPage() {
           </div>
           <div>
             <label className={labelCls} htmlFor="plan-type">Temperature lane</label>
-            <select id="plan-type" className={inputCls} style={{ width: 170 }} value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All (F + C + N)</option><option value="F">Frozen only</option><option value="C">Chill only</option><option value="N">Dry only</option>
+            <select id="plan-type" className={inputCls} style={{ width: 200 }} value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">All (Frozen, Chill, Dry)</option><option value="F">Frozen only</option><option value="C">Chill only</option><option value="N">Dry only</option>
             </select>
           </div>
           <button type="submit" className={btnPrimary} disabled={!can('planning.manage') || planMutation.isPending}>
@@ -73,32 +70,42 @@ export default function PlanningPage() {
           </button>
           {!can('planning.manage') && <span className="text-xs text-slate-500">Requires the planning permission.</span>}
         </form>
-        <p className="mt-2 text-xs text-slate-500">Rules: Freezer trucks carry Frozen only; Chill trucks carry Chill (Dry only when the setting allows); each trip gets a driver of the same type (Dry / Frozen / Chill); stops follow zone route order, receiving windows, then nearest-neighbour; max stops and truck capacity are enforced.</p>
+        <details className="mt-3 text-xs text-slate-500">
+          <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-900">How are trips made?</summary>
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+            <li>Frozen goods go on freezer trucks, chill goods on chill trucks. Dry goods go on chill trucks only if allowed in Settings.</li>
+            <li>Each truck gets a driver of the same type.</li>
+            <li>Stops are ordered by zone, then by the customer's receiving time, then by distance.</li>
+            <li>A truck never gets more stops or more load than it can carry.</li>
+          </ul>
+        </details>
       </Card>
 
       <FleetCapacity date={date} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <TableTitle>Trips for {date}</TableTitle>
+          <TableTitle>Trips for {fmtDate(date)}</TableTitle>
           {tripsQuery.isLoading && !plannedTrips ? <Loading /> : (
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead><tr><th className={thCls}>Vehicle</th><th className={thCls}>Trip</th><th className={thCls}>Type</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Weight</th><th className={thCls}>Status</th></tr></thead>
+                <thead><tr><th className={thCls}>Vehicle / trip</th><th className={thCls}>Type</th><th className={thCls}>Driver</th><th className={thNumCls}>Stops</th><th className={thNumCls}>Cartons</th><th className={thNumCls}>Weight</th><th className={thCls}>Status</th></tr></thead>
                 <tbody>
                   {trips.map((trip: any) => (
                     <tr key={trip.id} className={rowCls}>
-                      <td className={tdCls}><span className="inline-flex items-center gap-1.5 font-semibold text-slate-900"><Icon name="truck" className="h-4 w-4 shrink-0 text-slate-400" />{trip.truck?.plate_no ?? '—'}</span></td>
-                      <td className={tdCls}><Link className="font-medium text-brand-700 hover:underline" to={`/app/trips?trip=${trip.id}`}>{trip.trip_no}</Link></td>
+                      <td className={tdCls}>
+                        <span className="flex items-center gap-1.5 font-semibold text-slate-900"><Icon name="truck" className="h-4 w-4 shrink-0 text-slate-400" />{trip.truck?.plate_no ?? '—'}</span>
+                        <Link className="text-xs text-brand-700 hover:underline" to={`/app/trips?trip=${trip.id}`}>{trip.trip_no}</Link>
+                      </td>
                       <td className={tdCls}><Badge value={trip.delivery_type} /></td>
                       <td className={tdCls}>{trip.driver?.name ?? <span className="text-amber-700">No driver</span>}</td>
                       <td className={tdNumCls}>{trip.stops_count ?? trip.stops?.length ?? '—'}</td>
-                      <td className={tdNumCls}>{num(trip.planned_cartons)} ctn</td>
+                      <td className={tdNumCls}>{num(trip.planned_cartons, 1)} ctn</td>
                       <td className={tdNumCls}>{num(trip.planned_kg, 2)} kg</td>
                       <td className={tdCls}><Badge value={trip.status} /></td>
                     </tr>
                   ))}
-                  {trips.length === 0 && <tr><td className={tdCls} colSpan={8}><Empty text="No trips yet — run planning for this date." /></td></tr>}
+                  {trips.length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="No trips yet — run planning for this date." /></td></tr>}
                 </tbody>
               </table>
             </div>
@@ -106,13 +113,13 @@ export default function PlanningPage() {
         </Card>
 
         <Card>
-          <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Unassigned jobs</h2>
+          <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Jobs not on a trip</h2>
           {unassignedQuery.isLoading ? <Loading /> : (
             <div className="max-h-96 space-y-2 overflow-y-auto p-3">
               {(unassignedQuery.data?.items ?? []).map((job: any) => (
                 <div key={job.id} className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm">
                   <p className="font-medium">{job.invoice?.customer?.name ?? 'Customer'} <Badge value={job.delivery_type} /></p>
-                  <p className="text-xs text-slate-600">{job.invoice?.invoice_no} · {num(job.total_cartons)} cartons · {num(job.total_kg, 2)} kg — no compatible truck capacity.</p>
+                  <p className="text-xs text-slate-600">{job.invoice?.invoice_no} · {num(job.total_cartons, 1)} cartons · {num(job.total_kg, 2)} kg · No truck has space for this.</p>
                 </div>
               ))}
               {(unassignedQuery.data?.items ?? []).length === 0 && <Empty text="Every scheduled job has a truck." />}

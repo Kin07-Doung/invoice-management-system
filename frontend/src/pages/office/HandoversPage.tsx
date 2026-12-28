@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, fetchList } from '../../lib/api'
 import { DateFilter } from '../../components/DateFilter'
-import { Badge, btnRow, btnRowPrimary, Card, Empty, ErrorBox, inputCls, inputRowCls, labelCls, Loading, money, PageHeader, Pagination, rowCls, strongCls, TableTitle, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { Badge, btnRow, btnRowPrimary, Card, Empty, ErrorBox, fmtDate, inputCls, inputRowCls, labelCls, Loading, money, PageHeader, Pagination, rowCls, strongCls, TableTitle, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 import { toast } from '../../lib/toast'
 
 export default function HandoversPage() {
@@ -32,7 +32,7 @@ export default function HandoversPage() {
 
   return (
     <div>
-      <PageHeader title={t('nav.handovers')} subtitle="Reconcile driver cash and track signed invoice copies back to the office." />
+      <PageHeader title={t('nav.handovers')} subtitle="Check the cash each driver brings back, and the signed invoices still to be returned to the office." />
       <ErrorBox error={tripsQuery.error ?? returnsQuery.error} />
 
       <div className="mb-3 flex flex-wrap items-end gap-2">
@@ -100,7 +100,7 @@ function HandoverRow({ trip, onDone }: { trip: any; onDone: (message: string) =>
   return (
     <tr className={rowCls}>
       <td className={tdCls}><span className={strongCls}>{trip.trip_no}</span></td>
-      <td className={tdCls}>{trip.trip_date}</td>
+      <td className={`${tdCls} whitespace-nowrap`}>{fmtDate(trip.trip_date)}</td>
       <td className={tdCls}>{trip.truck?.plate_no ?? '—'}</td>
       <td className={tdCls}>{trip.driver?.name ?? '—'}</td>
       <td className={tdCls}><Badge value={trip.status} /></td>
@@ -134,7 +134,7 @@ function ReturnRow({ invoice, onDone }: { invoice: any; onDone: (message: string
       <td className={tdCls}>{invoice.payment_terms ?? '—'}</td>
       <td className={tdCls}>{invoice.customer?.name ?? '—'}</td>
       <td className={tdNumCls}>{money(invoice.amount)}</td>
-      <td className={`${tdCls} whitespace-nowrap`}>{invoice.delivery_date ?? '—'}</td>
+      <td className={`${tdCls} whitespace-nowrap`}>{fmtDate(invoice.delivery_date)}</td>
       <td className={tdCls}>{driverName ?? '—'}</td>
       <td className={tdActCls}>
         <button className={btnRow} disabled={mutation.isPending} onClick={() => mutation.mutate()}>

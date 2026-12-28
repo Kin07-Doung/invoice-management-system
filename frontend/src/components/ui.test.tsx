@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { Badge, Modal, money, pageWindow, Pagination, SortHeader } from './ui'
+import { Badge, fmtDate, fmtDateTime, Modal, money, pageWindow, Pagination, SortHeader } from './ui'
 
 describe('ui helpers', () => {
   it('formats money in USD', () => {
@@ -11,6 +11,19 @@ describe('ui helpers', () => {
   it('labels delivery types on badges', () => {
     render(<Badge value="F" />)
     expect(screen.getByText('Frozen')).toBeTruthy()
+  })
+
+  it('shows statuses in everyday words, not system codes', () => {
+    render(<Badge value="ON_ROAD" />)
+    expect(screen.getByText('On the road')).toBeTruthy()
+    render(<Badge value="ASSIGNED" />)
+    expect(screen.getByText('Assigned')).toBeTruthy()
+  })
+
+  it('writes every date the same way', () => {
+    expect(fmtDate('2026-12-29')).toBe('29 Dec 2026')
+    expect(fmtDate(null)).toBe('—')
+    expect(fmtDateTime('2026-12-28T11:02:00')).toBe('28 Dec 2026, 11:02')
   })
 
   it('calls onPage from pagination controls', () => {

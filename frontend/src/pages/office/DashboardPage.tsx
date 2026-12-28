@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
+import { statusLabel } from '../../lib/jobGroups'
 import { Icon } from '../../components/Icon'
 import { DateFilter } from '../../components/DateFilter'
-import { Badge, btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, Loading, money, PageHeader, rowCls, StatCard, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { Badge, btnPrimary, btnSecondary, Card, CardHeader, Empty, ErrorBox, fmtDate, Loading, money, PageHeader, rowCls, StatCard, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 interface DashboardData {
   date: string
@@ -54,19 +55,19 @@ export default function DashboardPage() {
       {summaryQuery.isLoading ? <Loading /> : data && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon="package" tone="brand" label="Jobs scheduled" value={jobsToday} sub={`For ${data.date}`} />
-            <StatCard icon="alert" tone={data.unassigned_jobs > 0 ? 'amber' : 'slate'} label="Unassigned jobs" value={data.unassigned_jobs} sub="Need capacity or planning" />
+            <StatCard icon="package" tone="brand" label="Jobs scheduled" value={jobsToday} sub={`For ${fmtDate(data.date)}`} />
+            <StatCard icon="alert" tone={data.unassigned_jobs > 0 ? 'amber' : 'slate'} label="Jobs not on a trip" value={data.unassigned_jobs} sub="Run trip planning, or no truck has space" />
             <StatCard icon="truck" tone="sky" label="Trips on road" value={data.trips_on_road} sub="Drivers currently out" />
-            <StatCard icon="xCircle" tone={data.failed_stops_today > 0 ? 'red' : 'slate'} label="Failed stops today" value={data.failed_stops_today} sub="Auto-rescheduled to next working day" />
+            <StatCard icon="xCircle" tone={data.failed_stops_today > 0 ? 'red' : 'slate'} label="Failed stops today" value={data.failed_stops_today} sub="Moved to the next delivery day" />
             <StatCard icon="invoice" tone="violet" label="Unreturned invoices" value={data.unreturned_invoices} sub="Signed copies still with drivers" />
-            <StatCard icon="bell" tone={data.open_alerts_for_me > 0 ? 'red' : 'slate'} label="Open alerts" value={data.open_alerts_for_me} sub="Addressed to you / your role" />
-            <StatCard icon="money" tone="leaf" label="Cash to reconcile" value={money(data.cash_to_reconcile.amount)} sub={`${data.cash_to_reconcile.trips} completed trip(s) without handover`} />
-            <StatCard icon="route" tone="brand" label="Trips today" value={Object.values(data.trips_by_status).reduce((a, b) => a + b, 0)} sub={Object.entries(data.trips_by_status).map(([s, c]) => `${s.replaceAll('_', ' ')}: ${c}`).join(' · ') || 'No trips yet'} />
+            <StatCard icon="bell" tone={data.open_alerts_for_me > 0 ? 'red' : 'slate'} label="Open alerts" value={data.open_alerts_for_me} sub="Waiting for you or your team" />
+            <StatCard icon="money" tone="leaf" label="Cash to reconcile" value={money(data.cash_to_reconcile.amount)} sub={`${data.cash_to_reconcile.trips} finished trip(s) not yet checked`} />
+            <StatCard icon="route" tone="brand" label="Trips today" value={Object.values(data.trips_by_status).reduce((a, b) => a + b, 0)} sub={Object.entries(data.trips_by_status).map(([s, c]) => `${statusLabel(s)}: ${c}`).join(' · ') || 'No trips yet'} />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-2">
             <Card>
-              <CardHeader title="Jobs by type & status" subtitle={`Delivery jobs scheduled for ${data.date}`} />
+              <CardHeader title="Jobs by type & status" subtitle={`Delivery jobs scheduled for ${fmtDate(data.date)}`} />
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead><tr><th className={thCls}>Type</th><th className={thCls}>Status</th><th className={thNumCls}>Count</th></tr></thead>

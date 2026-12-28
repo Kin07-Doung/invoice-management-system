@@ -11,31 +11,32 @@ import { Icon } from '../../components/Icon'
 import { DateRangeFilter } from '../../components/DateFilter'
 import { rangeLabel } from '../../lib/dates'
 import { statusLabel } from '../../lib/jobGroups'
-import {
-  Badge, btnDanger, btnDangerSolid, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls, Loading, Modal, money, num,
-  PageHeader, Pagination, rowCls, rowClickCls, rowSelectedCls, SortHeader, stickyHeadCls, strongCls, tableScrollCls, tdCls, tdNumCls, thCls, thNumCls, todayLocal,
-} from '../../components/ui'
+import { Badge, btnDanger, btnDangerSolid, btnPrimary, btnSecondary, Card, DELIVERY_TYPE_LABELS, Empty, ErrorBox, fmtDate, fmtDateTime, inputCls, labelCls, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowCls, rowSelectedCls, SortHeader, stickyHeadCls, strongCls, tableScrollCls, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 /** Compact filter control: same height for every box so the bar reads as one row. */
 const filterCls = 'h-9 shrink-0 rounded-lg border border-slate-300 bg-white pl-3 pr-2 text-sm text-slate-700 shadow-xs hover:border-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15'
 
 const STATUSES = ['', 'UPLOADED', 'SCHEDULED', 'ON_TRIP', 'DELIVERED', 'PARTIAL', 'FAILED', 'INVOICE_RETURNED', 'PAID', 'CLOSED', 'CANCELLED']
 
+/** Small coloured letter per delivery: F = Frozen, C = Chill, N = Dry (full name on hover). */
+const JOB_CHIP: Record<string, string> = { F: 'bg-sky-100 text-sky-800 ring-sky-300', C: 'bg-violet-100 text-violet-800 ring-violet-300', N: 'bg-slate-100 text-slate-700 ring-slate-300' }
+const PAYMENT_SHORT: Record<string, string> = { COD: 'Cash', CREDIT: 'Credit' }
+
 /** Columns the list has from the start; an admin can rename, hide and move them. */
 const COLUMNS: Array<{ key: string; label: string; nowrap?: boolean; numeric?: boolean; sortable?: boolean; render: (inv: any) => ReactNode }> = [
   { key: 'invoice_no', label: 'Invoice', nowrap: true, sortable: true, render: (inv) => <span className={strongCls}>{inv.invoice_no}</span> },
-  { key: 'invoice_date', label: 'Date', nowrap: true, sortable: true, render: (inv) => inv.invoice_date },
-  { key: 'delivery_date', label: 'Delivery date', nowrap: true, render: (inv) => inv.delivery_date ?? '—' },
-  { key: 'customer', label: 'Customer', render: (inv) => <div className="max-w-60 truncate text-slate-900" title={inv.customer?.name}>{inv.customer?.name ?? '—'}</div> },
+  { key: 'invoice_date', label: 'Date', nowrap: true, sortable: true, render: (inv) => fmtDate(inv.invoice_date) },
+  { key: 'delivery_date', label: 'Delivery', nowrap: true, render: (inv) => fmtDate(inv.delivery_date) },
+  { key: 'customer', label: 'Customer', render: (inv) => <div className="max-w-40 truncate text-slate-900" title={inv.customer?.name}>{inv.customer?.name ?? '—'}</div> },
   { key: 'address', label: 'Address', render: (inv) => {
     const address = inv.address?.address_text ?? inv.customer?.default_address?.address_text ?? ''
-    return <div className="max-w-64 truncate" title={address}>{address || '—'}</div>
+    return <div className="max-w-32 truncate" title={address}>{address || '—'}</div>
   } },
   { key: 'zone', label: 'Zone', render: (inv) => inv.address?.zone?.name ?? '—' },
   { key: 'amount', label: 'Amount', numeric: true, sortable: true, render: (inv) => money(inv.amount) },
-  { key: 'payment_terms', label: 'Terms', sortable: true, render: (inv) => inv.payment_terms ?? '—' },
+  { key: 'payment_terms', label: 'Payment', sortable: true, render: (inv) => PAYMENT_SHORT[inv.payment_terms] ?? inv.payment_terms ?? '—' },
   { key: 'status', label: 'Status', sortable: true, render: (inv) => <Badge value={inv.status} /> },
-  { key: 'jobs', label: 'Jobs', render: (inv) => <span className="flex flex-nowrap gap-1">{(inv.jobs ?? []).map((j: any) => <Badge key={j.id} value={j.delivery_type}>{j.delivery_type}</Badge>)}</span> },
+  { key: 'jobs', label: 'Jobs', render: (inv) => <span className="flex flex-nowrap gap-1">{(inv.jobs ?? []).map((j: any) => <span key={j.id} title={DELIVERY_TYPE_LABELS[j.delivery_type]} className={`inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-semibold ring-1 ring-inset ${JOB_CHIP[j.delivery_type] ?? JOB_CHIP.N}`}>{j.delivery_type}</span>)}</span> },
 ]
 
 /** Amounts and number-type custom columns line up on the right. */
@@ -105,7 +106,7 @@ export default function InvoicesPage() {
 
   return (
     <div>
-      <PageHeader title={t('nav.invoices')} subtitle="Search invoices, inspect lines and delivery jobs, and cancel when still pre-delivery." actions={<ManageColumnsButton table="invoices" label="Invoices" builtIn={COLUMNS} />} />
+      <PageHeader title={t('nav.invoices')} subtitle="Find an invoice and click it to see its products and deliveries. An invoice can be cancelled until it goes out." actions={<ManageColumnsButton table="invoices" label="Invoices" builtIn={COLUMNS} />} />
       <ErrorBox error={listQuery.error ?? customError} />
 
       <Card className="mb-6 p-3">
@@ -119,7 +120,7 @@ export default function InvoicesPage() {
             {STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'Status' : statusLabel(s)}</option>)}
           </select>
           <select className={`${filterCls} ${terms ? '' : 'text-slate-500!'} w-32 xl:w-auto xl:min-w-0 xl:flex-1`} value={terms} onChange={(e) => { setTerms(e.target.value); setPage(1) }} aria-label="Payment">
-            <option value="">Terms</option><option value="COD">Cash (COD)</option><option value="CREDIT">Credit</option>
+            <option value="">Payment</option><option value="COD">Cash (COD)</option><option value="CREDIT">Credit</option>
           </select>
           <select className={`${filterCls} ${type ? '' : 'text-slate-500!'} w-28 xl:w-auto xl:min-w-0 xl:flex-1`} value={type} onChange={(e) => { setType(e.target.value); setPage(1) }} aria-label="Type">
             <option value="">Type</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
@@ -211,7 +212,7 @@ export default function InvoicesPage() {
                         <td className={tdCls}>{l.unit ?? '—'}</td>
                         <td className={tdCls}><Badge value={l.delivery_type} /></td>
                         <td className={tdNumCls}>{num(l.qty, 2)}</td>
-                        <td className={tdNumCls}>{num(l.cartons)}</td>
+                        <td className={tdNumCls}>{num(l.cartons, 1)}</td>
                         <td className={tdNumCls}>{num(l.weight_kg, 2)}</td>
                         <td className={`${tdNumCls} font-medium text-slate-900`}>{money(l.amount)}</td>
                       </tr>
@@ -226,9 +227,9 @@ export default function InvoicesPage() {
                   <div key={j.id} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge value={j.delivery_type} />
-                      <span>Scheduled {j.scheduled_date}</span>
+                      <span>Scheduled {fmtDate(j.scheduled_date)}</span>
                       <Badge value={j.status} />
-                      <span className="text-slate-500">Attempt {j.attempt_no} · {num(j.total_cartons)} cartons · {num(j.total_kg, 2)} kg</span>
+                      <span className="text-slate-500">Attempt {j.attempt_no} · {num(j.total_cartons, 1)} cartons · {num(j.total_kg, 2)} kg</span>
                       {j.trip && <span className="text-slate-500">Trip {j.trip.trip_no}</span>}
                       <button className={btnSecondary} onClick={() => window.open(`/app/board?date=${j.scheduled_date}`, '_self')}><Icon name="board" className="h-4 w-4 shrink-0" />Open board</button>
                     </div>
@@ -243,7 +244,7 @@ export default function InvoicesPage() {
                   <h3 className="mt-5 font-semibold">Status history</h3>
                   <ul className="mt-2 space-y-1 text-sm text-slate-600">
                     {(invoice.status_history ?? []).map((h: any, i: number) => (
-                      <li key={i}>{h.changed_at ? new Date(h.changed_at).toLocaleString() : ''} — {h.from_status ?? '—'} → <strong>{h.to_status}</strong>{h.note ? ` (${h.note})` : ''}</li>
+                      <li key={i}>{h.changed_at ? fmtDateTime(h.changed_at) : ''} — {h.from_status ? statusLabel(h.from_status) : '—'} → <strong>{statusLabel(h.to_status)}</strong>{h.note ? ` (${h.note})` : ''}</li>
                     ))}
                   </ul>
                 </>
@@ -311,7 +312,7 @@ function ProofOfDelivery({ proof }: { proof: any }) {
     <div className="mt-2 rounded-md bg-slate-50 p-2 text-xs text-slate-600">
       <p className="font-semibold text-slate-700">Proof of delivery</p>
       <p className="mt-0.5">
-        {proof.completed_at ? new Date(proof.completed_at).toLocaleString() : ''}
+        {proof.completed_at ? fmtDateTime(proof.completed_at) : ''}
         {proof.receiver_name ? ` · Received by ${proof.receiver_name}` : ''}
         {proof.failure_reason ? ` · Failure: ${proof.failure_reason}` : ''}
         {proof.gps_lat !== null && proof.gps_lng !== null && (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useFleetSummary } from '../lib/fleet'
 import type { FleetTypeSummary } from '../lib/types'
-import { Badge, Card, ErrorBox, Loading, LoadMeter, num, subCls, TableTitle } from './ui'
+import { Badge, Card, ErrorBox, Loading, LoadMeter, num, subCls, TableTitle, fmtDate } from './ui'
 
 const TYPE_ACCENT: Record<string, string> = {
   NORMAL: 'border-t-slate-400',
@@ -25,7 +25,7 @@ export function FleetCapacity({ date }: { date: string }) {
         ? <span className="text-xs text-amber-700">{fleet.untyped_drivers} active driver(s) have no type. Set it in Master Data → Drivers.</span>
         : undefined}
       >
-        Fleet capacity for {date}
+        Fleet capacity for {fmtDate(date)}
       </TableTitle>
       <ErrorBox error={query.error} />
       {query.isLoading ? <Loading /> : fleet && (

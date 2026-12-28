@@ -9,18 +9,41 @@ import { toast } from '../../lib/toast'
 const REQUIRED_FIELDS = ['invoice_no', 'invoice_date', 'customer_code', 'item_code', 'qty', 'amount']
 const OPTIONAL_FIELDS = ['unit', 'payment_terms', 'address_code', 'line_amount', 'remarks']
 const ALL_FIELDS = [...REQUIRED_FIELDS, ...OPTIONAL_FIELDS]
+/** System fields in everyday words. */
+const FIELD_LABELS: Record<string, string> = {
+  invoice_no: 'Invoice number', invoice_date: 'Invoice date', customer_code: 'Customer code', item_code: 'Product code',
+  qty: 'Quantity', amount: 'Amount', unit: 'Unit', payment_terms: 'Payment', address_code: 'Branch code',
+  line_amount: 'Line amount', remarks: 'Note',
+}
+const LAYOUT_LABELS: Record<string, string> = { LINE: 'One row per product', HEADER: 'One row per invoice' }
+const fieldLabel = (field: string): string => FIELD_LABELS[field] ?? field
 const SESSION_TIMEOUTS = [
   [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours'], [480, '8 hours'],
 ] as const
 const LOGIN_ATTEMPTS = [3, 5, 10]
 const LOCK_TIMES = [[5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [1440, '24 hours']] as const
+/** Plain-language help under each setting. */
+const HINTS: Record<string, string> = {
+  'cutoff_time.F': 'Frozen invoices uploaded before this time go out the next delivery day; later ones a day after.',
+  'cutoff_time.C': 'Same rule for Chill invoices.',
+  'cutoff_time.N': 'Same rule for Dry invoices.',
+  invoice_return_alert_time: 'If a driver has not brought the signed invoice back by this time, you get an alert.',
+  default_max_stops: 'A truck is never given more customers than this in one trip.',
+  failed_attempt_alert_threshold: 'You get an alert when the same delivery has failed this many times.',
+  allow_normal_on_chill: 'Lets the planner put Dry goods on a Chill truck when there is space.',
+  plan_auto_run: 'Trips are made automatically at each cut-off time, without clicking Run trip planning.',
+  working_days: 'Days when deliveries go out. Holidays are set in Master Data.',
+  depot_lat: 'Where trucks start from. Copy it from Google Maps (the first number).',
+  depot_lng: 'The second number from Google Maps.',
+  telegram_enabled: 'Also send alerts to the Telegram chat set for each person.',
+}
+
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function SettingsPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [values, setValues] = useState<Record<string, any>>({})
-  const [descriptions, setDescriptions] = useState<Record<string, string>>({})
 
   const settingsQuery = useQuery({
     queryKey: ['settings'],
@@ -30,7 +53,6 @@ export default function SettingsPage() {
   useEffect(() => {
     if (settingsQuery.data) {
       setValues(settingsQuery.data.values ?? {})
-      setDescriptions(settingsQuery.data.descriptions ?? {})
     }
   }, [settingsQuery.data])
 
@@ -64,7 +86,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title={t('nav.settings')} subtitle="Business rules, cut-off times, depot, Telegram, login security, and Excel column mappings." />
+      <PageHeader title={t('nav.settings')} subtitle="Delivery times and rules, warehouse location, alerts, login safety and how Excel files are read." />
       <ErrorBox error={saveMutation.error ?? settingsQuery.error} />
 
       {settingsQuery.isLoading ? <Loading /> : (
@@ -72,14 +94,14 @@ export default function SettingsPage() {
           <Card className="mb-6 p-4">
             <h2 className="mb-4 font-semibold">Delivery rules</h2>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <TimeField label="Cut-off — Frozen" description={descriptions['cutoff_time.F']} value={values['cutoff_time.F']} onChange={(v) => set('cutoff_time.F', v)} />
-              <TimeField label="Cut-off — Chill" description={descriptions['cutoff_time.C']} value={values['cutoff_time.C']} onChange={(v) => set('cutoff_time.C', v)} />
-              <TimeField label="Cut-off — Dry" description={descriptions['cutoff_time.N']} value={values['cutoff_time.N']} onChange={(v) => set('cutoff_time.N', v)} />
-              <TimeField label="Unreturned invoice alert" description={descriptions.invoice_return_alert_time} value={values.invoice_return_alert_time} onChange={(v) => set('invoice_return_alert_time', v)} />
-              <NumberField label="Default max stops per trip" description={descriptions.default_max_stops} value={values.default_max_stops} onChange={(v) => set('default_max_stops', v)} />
-              <NumberField label="Failed-attempt alert threshold" description={descriptions.failed_attempt_alert_threshold} value={values.failed_attempt_alert_threshold} onChange={(v) => set('failed_attempt_alert_threshold', v)} />
-              <CheckboxField label="Allow Dry goods on Chill trucks" description={descriptions.allow_normal_on_chill} value={values.allow_normal_on_chill} onChange={(v) => set('allow_normal_on_chill', v)} />
-              <CheckboxField label="Auto-run planning at each cut-off" description={descriptions.plan_auto_run} value={values.plan_auto_run} onChange={(v) => set('plan_auto_run', v)} />
+              <TimeField label="Cut-off — Frozen" description={HINTS['cutoff_time.F']} value={values['cutoff_time.F']} onChange={(v) => set('cutoff_time.F', v)} />
+              <TimeField label="Cut-off — Chill" description={HINTS['cutoff_time.C']} value={values['cutoff_time.C']} onChange={(v) => set('cutoff_time.C', v)} />
+              <TimeField label="Cut-off — Dry" description={HINTS['cutoff_time.N']} value={values['cutoff_time.N']} onChange={(v) => set('cutoff_time.N', v)} />
+              <TimeField label="Unreturned invoice alert" description={HINTS.invoice_return_alert_time} value={values.invoice_return_alert_time} onChange={(v) => set('invoice_return_alert_time', v)} />
+              <NumberField label="Default max stops per trip" description={HINTS.default_max_stops} value={values.default_max_stops} onChange={(v) => set('default_max_stops', v)} />
+              <NumberField label="Failed-attempt alert threshold" description={HINTS.failed_attempt_alert_threshold} value={values.failed_attempt_alert_threshold} onChange={(v) => set('failed_attempt_alert_threshold', v)} />
+              <CheckboxField label="Allow Dry goods on Chill trucks" description={HINTS.allow_normal_on_chill} value={values.allow_normal_on_chill} onChange={(v) => set('allow_normal_on_chill', v)} />
+              <CheckboxField label="Auto-run planning at each cut-off" description={HINTS.plan_auto_run} value={values.plan_auto_run} onChange={(v) => set('plan_auto_run', v)} />
               <div>
                 <span className={labelCls}>Working days</span>
                 <div className="flex flex-wrap gap-2 pb-1 text-sm">
@@ -98,17 +120,17 @@ export default function SettingsPage() {
                     )
                   })}
                 </div>
-                <p className="text-xs text-slate-400">{descriptions.working_days}</p>
+                <p className="text-xs text-slate-400">{HINTS.working_days}</p>
               </div>
             </div>
           </Card>
 
           <Card className="mb-6 p-4">
-            <h2 className="mb-4 font-semibold">Depot &amp; Telegram</h2>
+            <h2 className="mb-4 font-semibold">Warehouse &amp; Telegram</h2>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <NumberField label="Depot latitude" description={descriptions.depot_lat} value={values.depot_lat} step="any" onChange={(v) => set('depot_lat', v)} />
-              <NumberField label="Depot longitude" description={descriptions.depot_lng} value={values.depot_lng} step="any" onChange={(v) => set('depot_lng', v)} />
-              <CheckboxField label="Send alerts to Telegram" description={descriptions.telegram_enabled} value={values.telegram_enabled} onChange={(v) => set('telegram_enabled', v)} />
+              <NumberField label="Warehouse location — latitude" description={HINTS.depot_lat} value={values.depot_lat} step="any" onChange={(v) => set('depot_lat', v)} />
+              <NumberField label="Warehouse location — longitude" description={HINTS.depot_lng} value={values.depot_lng} step="any" onChange={(v) => set('depot_lng', v)} />
+              <CheckboxField label="Send alerts to Telegram" description={HINTS.telegram_enabled} value={values.telegram_enabled} onChange={(v) => set('telegram_enabled', v)} />
               <div className="md:col-span-2">
                 <label className={labelCls}>Telegram bot token</label>
                 <input
@@ -117,9 +139,9 @@ export default function SettingsPage() {
                   autoComplete="off"
                   value={values.telegram_bot_token ?? ''}
                   onChange={(e) => set('telegram_bot_token', e.target.value)}
-                  placeholder="Leave masked value unchanged to keep the stored token"
+                  placeholder="Leave as it is to keep the current token"
                 />
-                <p className="mt-1 text-xs text-slate-400">{descriptions.telegram_bot_token} — stored encrypted; the field is masked.</p>
+                <p className="mt-1 text-xs text-slate-400">Given by Telegram when the alert bot was made. It is kept secret and hidden here.</p>
               </div>
             </div>
           </Card>
@@ -132,7 +154,7 @@ export default function SettingsPage() {
               <select id="session-timeout" className={inputCls} value={values.session_timeout_minutes ?? ''} onChange={(e) => set('session_timeout_minutes', Number(e.target.value))}>
                 {SESSION_TIMEOUTS.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}
               </select>
-              <p className="mt-1 text-xs text-slate-400">{descriptions.session_timeout_minutes}. The driver app is not affected.</p>
+              <p className="mt-1 text-xs text-slate-400">Office users must log in again after this long without using the system. The driver app is not affected.</p>
             </div>
             <div>
               <label className={labelCls} htmlFor="login-attempts">Block login after wrong passwords</label>
@@ -290,26 +312,26 @@ function ExcelMappingsSection() {
           <ErrorBox error={saveMutation.error} />
           <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate() }}>
             <div><label className={labelCls}>Mapping name *</label><input className={inputCls} required value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
-            <div><label className={labelCls}>Layout *</label>
+            <div><label className={labelCls}>How the file is laid out *</label>
               <select className={inputCls} value={form.layout} onChange={(e) => set('layout', e.target.value)}>
-                <option value="LINE">LINE — one row per item line</option>
-                <option value="HEADER">HEADER — one row per invoice</option>
+                <option value="LINE">One row per product (invoice number repeats)</option>
+                <option value="HEADER">One row per invoice</option>
               </select>
             </div>
             <div><label className={labelCls}>Sheet name</label><input className={inputCls} value={form.sheet_name ?? ''} onChange={(e) => set('sheet_name', e.target.value)} /></div>
-            <div><label className={labelCls}>Header row</label><input className={inputCls} type="number" min={1} max={20} value={form.header_row} onChange={(e) => set('header_row', e.target.value)} /></div>
+            <div><label className={labelCls}>Column titles are on row</label><input className={inputCls} type="number" min={1} max={20} value={form.header_row} onChange={(e) => set('header_row', e.target.value)} /></div>
             <div><label className={labelCls}>Date format</label><input className={inputCls} value={form.date_format ?? ''} onChange={(e) => set('date_format', e.target.value)} placeholder="e.g. Y-m-d" /></div>
             <label className="flex items-center gap-2 pb-2 text-sm">
               <input type="checkbox" checked={Boolean(form.is_default)} onChange={(e) => set('is_default', e.target.checked)} /> Default mapping
             </label>
             <div className="sm:col-span-2 xl:col-span-3">
-              <p className="mb-2 text-sm font-medium text-slate-700">Excel header for each system field</p>
+              <p className="mb-2 text-sm font-medium text-slate-700">Column title in your Excel file for each piece of information</p>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {REQUIRED_FIELDS.map((f) => (
-                  <div key={f}><label className={labelCls}>{f} *</label><input className={inputCls} required={editingId === null} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
+                  <div key={f}><label className={labelCls}>{fieldLabel(f)} *</label><input className={inputCls} required={editingId === null} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
                 ))}
                 {OPTIONAL_FIELDS.map((f) => (
-                  <div key={f}><label className={labelCls}>{f} (optional)</label><input className={inputCls} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
+                  <div key={f}><label className={labelCls}>{fieldLabel(f)} (optional)</label><input className={inputCls} value={form.mapping?.[f] ?? ''} onChange={(e) => setMapping(f, e.target.value)} /></div>
                 ))}
               </div>
             </div>
@@ -324,15 +346,15 @@ function ExcelMappingsSection() {
       {listQuery.isLoading ? <Loading /> : (
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead><tr><th className={thCls}>Name</th><th className={thCls}>Layout</th><th className={thNumCls}>Header row</th><th className={thCls}>Default</th><th className={thCls}>Mapped fields</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th className={thCls}>Name</th><th className={thCls}>Layout</th><th className={thNumCls}>Titles on row</th><th className={thCls}>Default</th><th className={thCls}>Information read</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {(listQuery.data?.items ?? []).map((m: any) => (
                 <tr key={m.id} className={rowCls}>
                   <td className={tdCls}><span className={strongCls}>{m.name}</span></td>
-                  <td className={tdCls}>{m.layout}</td>
+                  <td className={tdCls}>{LAYOUT_LABELS[m.layout] ?? m.layout}</td>
                   <td className={tdNumCls}>{m.header_row}</td>
                   <td className={tdCls}>{m.is_default ? <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200">Default</span> : <span className="text-slate-400">—</span>}</td>
-                  <td className={`${tdCls} max-w-md text-slate-500`}><span className="line-clamp-2" title={Object.keys(m.mapping ?? {}).join(', ')}>{Object.keys(m.mapping ?? {}).join(', ')}</span></td>
+                  <td className={`${tdCls} max-w-sm whitespace-normal! text-slate-500`}><span className="line-clamp-2" title={Object.keys(m.mapping ?? {}).map(fieldLabel).join(', ')}>{Object.keys(m.mapping ?? {}).map(fieldLabel).join(', ')}</span></td>
                   <td className={tdActCls}>
                     <span className="inline-flex gap-1">
                       <button className={btnRow} onClick={() => startEdit(m)}><Icon name="pencil" className="h-4 w-4 shrink-0" />Edit</button>

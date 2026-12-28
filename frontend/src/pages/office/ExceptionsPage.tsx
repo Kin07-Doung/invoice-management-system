@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchList } from '../../lib/api'
-import { Badge, Card, Empty, ErrorBox, inputCls, Loading, num, PageHeader, Pagination, rowCls, strongCls, Tabs, tdCls, tdNumCls, thCls, thNumCls } from '../../components/ui'
+import { Badge, Card, Empty, ErrorBox, fmtDate, fmtDateTime, inputCls, Loading, num, PageHeader, Pagination, rowCls, strongCls, Tabs, tdCls, tdNumCls, thCls, thNumCls } from '../../components/ui'
 
 const REASONS = ['', 'MELTED', 'WARM', 'DAMAGED', 'WRONG_ITEM', 'REFUSED', 'OTHER']
 
@@ -33,7 +33,7 @@ export default function ExceptionsPage() {
 
   return (
     <div>
-      <PageHeader title={t('nav.exceptions')} subtitle="Failed/partial jobs (auto-rescheduled) and returned products with reasons." />
+      <PageHeader title={t('nav.exceptions')} subtitle="Deliveries that failed or were only partly delivered (they are moved to the next day automatically), and goods customers sent back." />
       <ErrorBox error={active.error} />
 
       <Tabs
@@ -73,10 +73,10 @@ export default function ExceptionsPage() {
                     <td className={tdCls}>{job.invoice?.address?.zone?.name ?? '—'}</td>
                     <td className={tdCls}><Badge value={job.delivery_type} /></td>
                     <td className={tdCls}><Badge value={job.status} /></td>
-                    <td className={`${tdCls} whitespace-nowrap`}>{job.scheduled_date}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{fmtDate(job.scheduled_date)}</td>
                     <td className={tdNumCls}>{job.attempt_no}</td>
                     <td className={tdCls}>{job.result?.result ?? '—'}</td>
-                    <td className={`${tdCls} whitespace-normal`}>{[job.proof?.failure_reason ?? job.result?.failure_reason, job.result?.return_reason && `Return: ${job.result.return_reason}`].filter(Boolean).join(' · ') || '—'}</td>
+                    <td className={`${tdCls} whitespace-normal!`}>{[job.proof?.failure_reason ?? job.result?.failure_reason, job.result?.return_reason && `Return: ${job.result.return_reason}`].filter(Boolean).join(' · ') || '—'}</td>
                     <td className={tdCls}>{job.trip?.trip_no ?? '—'}</td>
                     <td className={tdCls}>{job.trip?.driver?.name ?? '—'}</td>
                   </tr>
@@ -99,7 +99,7 @@ export default function ExceptionsPage() {
                     <td className={tdNumCls}>{num(r.qty, 2)}</td>
                     <td className={tdCls}>{['MELTED', 'WARM'].includes(r.reason) ? <span className="font-medium text-red-700">{r.reason}</span> : r.reason}</td>
                     <td className={tdCls}>{r.credit_note_no ?? '—'}</td>
-                    <td className={`${tdCls} whitespace-nowrap`}>{r.created_at ? new Date(r.created_at).toLocaleString() : '—'}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{fmtDateTime(r.created_at)}</td>
                   </tr>
                 ))}
                 {(returnsQuery.data?.items ?? []).length === 0 && <tr><td className={tdCls} colSpan={7}><Empty text="No product returns recorded." /></td></tr>}

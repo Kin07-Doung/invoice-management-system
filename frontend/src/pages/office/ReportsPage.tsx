@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
 import { rangeLabel } from '../../lib/dates'
 import { DateRangeFilter } from '../../components/DateFilter'
-import { Badge, Card, Empty, ErrorBox, Loading, num, PageHeader, rowCls, StatCard, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
+import { Icon } from '../../components/Icon'
+import { Badge, btnSecondary, Card, Empty, ErrorBox, Loading, num, PageHeader, rowCls, StatCard, TableTitle, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 interface ReportData {
   from: string
@@ -38,7 +39,14 @@ export default function ReportsPage() {
       <PageHeader
         title={t('nav.reports')}
         subtitle="Key numbers for the dates you choose."
-        actions={<DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} presets />}
+        actions={(
+          <>
+            <DateRangeFilter from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} presets />
+            <a className={btnSecondary} href={`/api/v1/reports/summary.xlsx?from=${from}&to=${to}`} download>
+              <Icon name="download" className="h-4 w-4 shrink-0" />Download Excel
+            </a>
+          </>
+        )}
       />
       <p className="mb-4 text-[15px] text-slate-700">Report for <strong className="text-slate-900">{rangeLabel(from, to)}</strong></p>
       <ErrorBox error={query.error} />
@@ -46,9 +54,9 @@ export default function ReportsPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Jobs in period" value={totalJobs} sub={rangeLabel(data.from, data.to)} />
-            <StatCard label="Delivered (incl. partial)" value={delivered} sub="Excludes rescheduled/cancelled" />
-            <StatCard label="On-time %" value={data.on_time_pct === null ? '—' : `${data.on_time_pct}%`} sub="Completed on scheduled date" />
-            <StatCard label="Failed jobs" value={data.jobs_by_status.FAILED ?? 0} sub="Auto-rescheduled attempts" />
+            <StatCard label="Delivered" value={delivered} sub="Fully or partly delivered" />
+            <StatCard label="On time" value={data.on_time_pct === null ? '—' : `${data.on_time_pct}%`} sub="Delivered on the planned day" />
+            <StatCard label="Failed jobs" value={data.jobs_by_status.FAILED ?? 0} sub="Moved to the next delivery day" />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-3">

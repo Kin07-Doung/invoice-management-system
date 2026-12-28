@@ -21,6 +21,12 @@ enum JobStatus: string
     case RESCHEDULED = 'RESCHEDULED'; // superseded by a new attempt
     case CANCELLED = 'CANCELLED';
 
+    /** Everyday wording for reports, e.g. OUT_FOR_DELIVERY becomes "Out for delivery". */
+    public function label(): string
+    {
+        return ucfirst(strtolower(str_replace('_', ' ', $this->value)));
+    }
+
     public function isFinal(): bool
     {
         return in_array($this, [self::DELIVERED, self::PARTIAL, self::FAILED], true);

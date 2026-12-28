@@ -8,10 +8,7 @@ import { AiFixHelper } from '../../components/AiFixHelper'
 import { hasMixedRows, UploadRowList, UploadRowTiles, UploadStatusBanner } from '../../components/UploadRows'
 import { batchStatusLabel, ROW_STATUS_INFO } from '../../lib/uploadRows'
 import { useAuth } from '../../context/AuthContext'
-import {
-  Badge, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  btnRow, btnRowDanger, Loading, Modal, PageHeader, Pagination, rowCls, rowSelectedCls, strongCls, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls,
-} from '../../components/ui'
+import { Badge, btnPrimary, btnRow, btnRowDanger, btnSecondary, Card, Empty, ErrorBox, fmtDateTime, inputCls, labelCls, Loading, Modal, PageHeader, Pagination, rowCls, rowSelectedCls, strongCls, tdActCls, tdCls, tdNumCls, thActCls, thCls, thNumCls } from '../../components/ui'
 
 const BATCH_STATUSES = ['', 'PARSING', 'VALIDATED', 'CONFIRMED', 'CANCELLED', 'FAILED']
 const FIELD_LABELS: Record<string, string> = {
@@ -183,7 +180,7 @@ export default function UploadsPage() {
 
   return (
     <div>
-      <PageHeader title={t('nav.uploads')} subtitle="Upload the LINE-layout invoice Excel file, review validation, then confirm the import." />
+      <PageHeader title={t('nav.uploads')} subtitle="Choose the invoice Excel file. The system checks every row first; then you click Import." />
       {selectedId === null && notices}
 
       <Card className="mb-6 p-4">
@@ -205,7 +202,7 @@ export default function UploadsPage() {
             <Icon name="upload" className="h-4 w-4 shrink-0" />{uploadMutation.isPending ? 'Uploading…' : 'Upload & validate'}
           </button>
         </form>
-        <p className="mt-2 text-xs text-slate-500">Tip: a sample workbook is available at <code>docs/sample-invoice-upload.xlsx</code> in the project folder.</p>
+        <p className="mt-2 text-xs text-slate-500">Not sure how the file should look? <a className="font-medium text-brand-700 hover:underline" href="/sample-invoice-upload.xlsx" download>Download a sample Excel file</a>.</p>
       </Card>
 
       <Card className="mb-6">
@@ -218,12 +215,12 @@ export default function UploadsPage() {
         {batchesQuery.isLoading ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead><tr><th className={thCls}>File</th><th className={thCls}>Uploaded</th><th className={thCls}>Status</th><th className={thNumCls}>Rows</th><th className={thNumCls}>Ready</th><th className={thNumCls}>Problems</th><th className={thNumCls}>Invoices created</th><th className={thCls}>Uploaded by</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th className={thCls}>File</th><th className={thCls}>Uploaded</th><th className={thCls}>Status</th><th className={thNumCls}>Rows</th><th className={thNumCls}>Ready</th><th className={thNumCls}>Problems</th><th className={thNumCls}>Invoices</th><th className={thCls}>Uploaded by</th><th className={thActCls}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {(batchesQuery.data?.items ?? []).map((b: any) => (
                   <tr key={b.id} className={`${rowCls} ${selectedId === b.id ? rowSelectedCls : ''}`}>
                     <td className={tdCls}><span className={strongCls}>{b.file_name}</span></td>
-                    <td className={tdCls}>{new Date(b.created_at).toLocaleString()}</td>
+                    <td className={tdCls}>{fmtDateTime(b.created_at)}</td>
                     <td className={tdCls}><Badge value={b.status}>{batchStatusLabel(b.status)}</Badge></td>
                     <td className={tdNumCls}>{b.total_rows ?? 0}</td>
                     <td className={`${tdNumCls} text-leaf-700`}>{b.ok_rows ?? 0}</td>
@@ -251,7 +248,7 @@ export default function UploadsPage() {
       {selectedId !== null && (
         <Modal
           title={batch?.file_name ?? 'Upload'}
-          subtitle={batch && <>{batch.total_rows} row{batch.total_rows === 1 ? '' : 's'} · uploaded {new Date(batch.created_at).toLocaleString()}{batch.uploader?.name ? ` by ${batch.uploader.name}` : ''}</>}
+          subtitle={batch && <>{batch.total_rows} row{batch.total_rows === 1 ? '' : 's'} · uploaded {fmtDateTime(batch.created_at)}{batch.uploader?.name ? ` by ${batch.uploader.name}` : ''}</>}
           onClose={() => setSelectedId(null)}
         >
           {notices}

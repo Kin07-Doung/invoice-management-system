@@ -149,7 +149,7 @@ export default function UsersPage() {
     <div>
       <PageHeader
         title={t('nav.users')}
-        subtitle="Office and driver login accounts with role-based permissions."
+        subtitle="Everyone who can log in, office staff and drivers. Their role decides what they can see and do."
         actions={tab === 'users' && <button className={btnPrimary} onClick={() => { reset(); openForm() }}><Icon name="plus" className="h-4 w-4 shrink-0" />New user</button>}
       />
       {user?.roles.includes('admin') && (

@@ -248,5 +248,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/reports/summary', [ReportController::class, 'summary'])
             ->middleware('permission:reports.view');
+        Route::get('/reports/summary.xlsx', [ReportController::class, 'download'])
+            ->middleware('permission:reports.view');
     });
 });

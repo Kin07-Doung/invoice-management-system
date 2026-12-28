@@ -8,10 +8,7 @@ import { toast } from '../../lib/toast'
 import { statusLabel } from '../../lib/jobGroups'
 import { useAuth } from '../../context/AuthContext'
 import { DateFilter } from '../../components/DateFilter'
-import {
-  Badge, btnDanger, DELIVERY_TYPE_LABELS, btnPrimary, btnSecondary, Card, Empty, ErrorBox, inputCls, labelCls,
-  LoadMeter, Loading, Modal, money, num, PageHeader, Pagination, rowClickCls, rowSelectedCls, subCls, tdCls, btnRow, btnRowPrimary, tdNumCls, thCls, thNumCls, todayLocal,
-} from '../../components/ui'
+import { Badge, btnDanger, btnPrimary, btnRow, btnRowPrimary, btnSecondary, Card, DELIVERY_TYPE_LABELS, Empty, ErrorBox, fmtDate, inputCls, labelCls, Loading, LoadMeter, Modal, money, num, PageHeader, Pagination, rowClickCls, rowSelectedCls, subCls, tdCls, tdNumCls, thCls, thNumCls, todayLocal } from '../../components/ui'
 
 const TRIP_STATUSES = ['', 'PLANNED', 'APPROVED', 'LOADING', 'ON_ROAD', 'COMPLETED', 'CLOSED', 'CANCELLED']
 
@@ -117,7 +114,7 @@ export default function TripsPage() {
     <div>
       <PageHeader
         title={t('nav.trips')}
-        subtitle="Review planned trips, adjust truck/driver, approve for loading, and print warehouse documents."
+        subtitle="Check each trip, change the truck or driver if needed, approve it for loading and print the papers for the warehouse."
         actions={(
           <>
             <DateFilter value={date} onChange={(d) => { setDate(d); setPage(1) }} label="Trip date" />
@@ -125,7 +122,7 @@ export default function TripsPage() {
               <option value="">All lanes</option><option value="F">Frozen</option><option value="C">Chill</option><option value="N">Dry</option>
             </select>
             <select className={inputCls} style={{ width: 170 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
-              {TRIP_STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'All statuses' : s.replaceAll('_', ' ')}</option>)}
+              {TRIP_STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'All statuses' : statusLabel(s)}</option>)}
             </select>
           </>
         )}
@@ -141,11 +138,11 @@ export default function TripsPage() {
                   <tr key={tr.id} onClick={() => openTrip(tr.id)} className={`${rowClickCls} ${selectedId === tr.id ? rowSelectedCls : ''}`}>
                     <td className={tdCls}><span className="inline-flex items-center gap-1.5 font-semibold text-slate-900"><Icon name="truck" className="h-4 w-4 shrink-0 text-slate-400" />{tr.truck?.plate_no ?? '—'}</span></td>
                     <td className={tdCls}>{tr.trip_no}</td>
-                    <td className={tdCls}>{tr.trip_date}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{fmtDate(tr.trip_date)}</td>
                     <td className={tdCls}><Badge value={tr.delivery_type} /></td>
                     <td className={tdCls}>{tr.driver?.name ?? '—'}</td>
                     <td className={tdNumCls}>{tr.stops_count ?? '—'}</td>
-                    <td className={tdNumCls}><LoadMeter used={tr.planned_cartons} capacity={tr.capacity_cartons} label={`${num(tr.planned_cartons)} / ${num(tr.capacity_cartons)} ctn`} /></td>
+                    <td className={tdNumCls}><LoadMeter used={tr.planned_cartons} capacity={tr.capacity_cartons} label={`${num(tr.planned_cartons, 1)} / ${num(tr.capacity_cartons)} ctn`} /></td>
                     <td className={tdNumCls}><LoadMeter used={tr.planned_kg} capacity={tr.capacity_kg} label={`${num(tr.planned_kg, 2)} / ${num(tr.capacity_kg, 2)} kg`} /></td>
                     <td className={tdCls}><Badge value={tr.status} /></td>
                   </tr>
@@ -163,7 +160,7 @@ export default function TripsPage() {
           title={trip ? <>{trip.truck?.plate_no ? `🚚 ${trip.truck.plate_no} · ` : ''}{trip.trip_no} <Badge value={trip.delivery_type} /> <Badge value={trip.status} /></> : 'Trip'}
           subtitle={trip && (
             <>
-              <p>{trip.trip_date} · {trip.stops?.length ?? 0} stop(s) · {num(trip.planned_cartons)} cartons · {num(trip.planned_kg, 2)} kg</p>
+              <p>{fmtDate(trip.trip_date)} · {trip.stops?.length ?? 0} stop(s) · {num(trip.planned_cartons, 1)} cartons · {num(trip.planned_kg, 2)} kg</p>
               <p className="text-xs text-slate-400">Truck capacity used: cartons {pct(trip.cartons_pct)} · kg {pct(trip.kg_pct)}</p>
             </>
           )}
@@ -257,7 +254,7 @@ function StopCard({ stop, canMove, targets, moving, onMoveJob, onMoveStop }: {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-[13px] text-slate-600">
-            <strong className="text-slate-900">{jobs.length}</strong> invoice{jobs.length === 1 ? '' : 's'} · {num(cartons)} ctn · {num(kg, 2)} kg · <strong className="text-slate-900">{money(amount)}</strong>
+            <strong className="text-slate-900">{jobs.length}</strong> invoice{jobs.length === 1 ? '' : 's'} · {num(cartons, 1)} ctn · {num(kg, 2)} kg · <strong className="text-slate-900">{money(amount)}</strong>
           </p>
           {canMove && <MovePicker label="Move whole stop" targets={targets} disabled={moving} onMove={onMoveStop} />}
         </div>
@@ -292,7 +289,7 @@ function StopCard({ stop, canMove, targets, moving, onMoveJob, onMoveStop }: {
                     <td className={`${tdCls} truncate font-semibold text-slate-900`}>{job.invoice?.invoice_no ?? '—'}</td>
                     <td className={tdCls}><Badge value={job.delivery_type} /></td>
                     <td className={tdCls}><Badge value={job.status}>{statusLabel(job.status)}</Badge></td>
-                    <td className={tdNumCls}>{num(job.total_cartons)}</td>
+                    <td className={tdNumCls}>{num(job.total_cartons, 1)}</td>
                     <td className={tdNumCls}>{num(job.total_kg, 2)} kg</td>
                     <td className={`${tdNumCls} font-semibold text-slate-900`}>{money(job.invoice?.amount)}</td>
                     {canMove && (

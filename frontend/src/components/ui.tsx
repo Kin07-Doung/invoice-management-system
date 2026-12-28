@@ -1,11 +1,27 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { apiErrorMessage } from '../lib/api'
+import { statusLabel } from '../lib/jobGroups'
 import type { PageMeta } from '../lib/types'
 import { Icon, type IconName } from './Icon'
 
 export function money(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === '') return '—'
   return `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+/** "2026-12-29" → "29 Dec 2026": one date style everywhere. */
+export function fmtDate(value: string | null | undefined): string {
+  if (!value) return '—'
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value)
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** A moment in time, e.g. "28 Dec 2026, 11:02". */
+export function fmtDateTime(value: string | null | undefined): string {
+  if (!value) return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  return `${fmtDate(value)}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
 }
 
 export function num(value: number | string | null | undefined, digits = 3): string {
@@ -21,39 +37,42 @@ const STATUS_STYLES: Record<string, string> = {
   FREEZER: 'bg-sky-100 text-sky-800 ring-sky-300',
   CHILL: 'bg-violet-100 text-violet-800 ring-violet-300',
   NORMAL: 'bg-slate-100 text-slate-700 ring-slate-300',
-  IDLE: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
-  INACTIVE: 'bg-slate-200 text-slate-600 ring-slate-300',
+  // One colour per stage, so a list can be read at a glance:
+  // grey = waiting · blue = on a truck / planned · indigo = at the warehouse · yellow = on the road
+  // green = done · orange = needs a look · red = failed or cancelled.
   PENDING: 'bg-slate-100 text-slate-700 ring-slate-300',
   UPLOADED: 'bg-slate-100 text-slate-700 ring-slate-300',
-  SCHEDULED: 'bg-blue-100 text-blue-800 ring-blue-300',
-  UNASSIGNED: 'bg-orange-100 text-orange-800 ring-orange-300',
-  ASSIGNED: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
-  PICKED: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
-  LOADED: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
-  OUT_FOR_DELIVERY: 'bg-cyan-100 text-cyan-800 ring-cyan-300',
-  ON_TRIP: 'bg-cyan-100 text-cyan-800 ring-cyan-300',
-  ON_ROAD: 'bg-cyan-100 text-cyan-800 ring-cyan-300',
-  DELIVERED: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
-  PARTIAL: 'bg-amber-100 text-amber-800 ring-amber-300',
-  FAILED: 'bg-red-100 text-red-800 ring-red-300',
-  DONE: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
-  ARRIVED: 'bg-cyan-100 text-cyan-800 ring-cyan-300',
+  SCHEDULED: 'bg-slate-100 text-slate-700 ring-slate-300',
+  ASSIGNED: 'bg-blue-100 text-blue-800 ring-blue-300',
   PLANNED: 'bg-blue-100 text-blue-800 ring-blue-300',
+  VALIDATED: 'bg-blue-100 text-blue-800 ring-blue-300',
   APPROVED: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
   LOADING: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
+  PICKED: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
+  LOADED: 'bg-indigo-100 text-indigo-800 ring-indigo-300',
+  OUT_FOR_DELIVERY: 'bg-amber-100 text-amber-900 ring-amber-300',
+  ON_TRIP: 'bg-amber-100 text-amber-900 ring-amber-300',
+  ON_ROAD: 'bg-amber-100 text-amber-900 ring-amber-300',
+  ARRIVED: 'bg-amber-100 text-amber-900 ring-amber-300',
+  PARSING: 'bg-amber-100 text-amber-900 ring-amber-300',
+  DELIVERED: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
   COMPLETED: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
-  CLOSED: 'bg-slate-200 text-slate-800 ring-slate-400',
-  CANCELLED: 'bg-red-50 text-red-700 ring-red-300',
-  RESCHEDULED: 'bg-amber-50 text-amber-800 ring-amber-300',
-  INVOICE_RETURNED: 'bg-teal-100 text-teal-800 ring-teal-300',
-  PAID: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
-  VALIDATED: 'bg-blue-100 text-blue-800 ring-blue-300',
+  DONE: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
   CONFIRMED: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
-  PARSING: 'bg-cyan-100 text-cyan-800 ring-cyan-300',
-  ERROR: 'bg-red-100 text-red-800 ring-red-300',
-  DUPLICATE: 'bg-amber-100 text-amber-800 ring-amber-300',
-  HOLD: 'bg-orange-100 text-orange-800 ring-orange-300',
   OK: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
+  PAID: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
+  IDLE: 'bg-leaf-100 text-leaf-800 ring-leaf-300',
+  INVOICE_RETURNED: 'bg-teal-100 text-teal-800 ring-teal-300',
+  UNASSIGNED: 'bg-orange-100 text-orange-800 ring-orange-300',
+  PARTIAL: 'bg-orange-100 text-orange-800 ring-orange-300',
+  HOLD: 'bg-orange-100 text-orange-800 ring-orange-300',
+  DUPLICATE: 'bg-orange-100 text-orange-800 ring-orange-300',
+  RESCHEDULED: 'bg-orange-100 text-orange-800 ring-orange-300',
+  FAILED: 'bg-red-100 text-red-800 ring-red-300',
+  ERROR: 'bg-red-100 text-red-800 ring-red-300',
+  CANCELLED: 'bg-red-50 text-red-700 ring-red-300',
+  CLOSED: 'bg-slate-200 text-slate-800 ring-slate-400',
+  INACTIVE: 'bg-slate-200 text-slate-600 ring-slate-300',
 }
 
 /** Dot colour per badge tone (taken from the badge's text colour family). */
@@ -77,7 +96,7 @@ export const DELIVERY_TYPE_LABELS: Record<string, string> = { F: 'Frozen', C: 'C
 export function Badge({ value, children }: { value: string; children?: ReactNode }) {
   const cls = STATUS_STYLES[value] ?? 'bg-slate-100 text-slate-700 ring-slate-300'
   const tone = /text-(\w+)-/.exec(cls)?.[1] ?? 'slate'
-  const label = DELIVERY_TYPE_LABELS[value] ?? TRUCK_TYPE_LABELS[value] ?? value.replaceAll('_', ' ')
+  const label = DELIVERY_TYPE_LABELS[value] ?? TRUCK_TYPE_LABELS[value] ?? statusLabel(value)
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${cls}`}>
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT_STYLES[tone] ?? 'bg-slate-400'}`} />
@@ -357,9 +376,9 @@ export const labelCls = 'mb-1.5 block text-xs font-medium text-slate-700'
  * right-aligned in tabular figures, a muted second line, compact row actions.
  */
 /** Column name: bold and dark, a little smaller than the values. */
-export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-3 py-2 first:pl-4 last:pr-4 text-center align-middle'
+export const thCls = 'h-10 whitespace-nowrap border-b border-slate-300 bg-slate-50 text-[13px] font-semibold text-slate-700 px-2 py-2 first:pl-4 last:pr-4 text-center align-middle'
 /** Table value: one piece of information per cell, on one line. */
-export const tdCls = 'px-3 py-2.5 first:pl-4 last:pr-4 text-xs leading-5 text-slate-700 align-middle whitespace-nowrap'
+export const tdCls = 'px-2 py-2 first:pl-4 last:pr-4 text-xs leading-5 text-slate-700 align-middle whitespace-nowrap'
 /** Header (centered like every column name) / cell for amounts, quantities and counts: digits right-aligned so they line up. */
 export const thNumCls = thCls
 export const tdNumCls = `${tdCls} whitespace-nowrap text-right tabular-nums`
