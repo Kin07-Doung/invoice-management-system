@@ -77,7 +77,7 @@ export default function BoardPage() {
                   <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium tabular-nums text-slate-700 ring-1 ring-inset ring-slate-200">{total} job{total === 1 ? '' : 's'}</span>
                 </div>
                 {entries.length === 0 ? <div className={`flex-1 ${lane.head}`}><Empty text="No jobs in this lane." /></div> : (
-                  <div className={`${LANE_LIST_HEIGHT} flex-1 overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin] ${lane.head}`}>
+                  <div className={`${LANE_LIST_HEIGHT} flex-1 overflow-y-auto overscroll-contain px-3 pb-3 scrollbar-thin ${lane.head}`}>
                     {entries.map(([status, jobs]) => (
                       <section key={status}>
                         <p className={`sticky top-0 z-10 flex items-center gap-2 py-2.5 ${lane.head}`}><Badge value={status} /><span className="text-xs tabular-nums text-slate-500">{jobs.length}</span></p>

@@ -111,7 +111,7 @@ export default function InvoicesPage() {
       <Card className="mb-6 p-3">
         {/* One row on wide screens; wraps only when the screen is too narrow. */}
         <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
-          <div className="relative min-w-40 flex-[2] xl:min-w-28">
+          <div className="relative min-w-40 flex-2 xl:min-w-28">
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input className={`${filterCls} w-full pl-9!`} placeholder="Search invoice or customer" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} aria-label="Search invoices" />
           </div>
@@ -286,7 +286,7 @@ function InvoiceCustomFields({ invoice, columns }: { invoice: any; columns: Cust
       {values === null ? (
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {columns.map((c) => (
-            <div key={c.key}><dt className="text-xs text-slate-500">{c.label}</dt><dd className="break-words">{formatCustomValue(c, invoice.custom_fields)}</dd></div>
+            <div key={c.key}><dt className="text-xs text-slate-500">{c.label}</dt><dd className="wrap-break-word">{formatCustomValue(c, invoice.custom_fields)}</dd></div>
           ))}
         </dl>
       ) : (

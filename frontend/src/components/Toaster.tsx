@@ -46,7 +46,7 @@ export function Toaster() {
               className={`flex items-start gap-3 rounded-lg border border-l-4 bg-white px-4 py-3 text-sm text-slate-800 shadow-lg ${ok ? 'border-leaf-200 border-l-leaf-600' : 'border-red-200 border-l-red-600'}`}
             >
               <Icon name={ok ? 'check' : 'alert'} className={`mt-0.5 h-4 w-4 shrink-0 ${ok ? 'text-leaf-600' : 'text-red-600'}`} />
-              <span className="min-w-0 flex-1 break-words">{item.text}</span>
+              <span className="min-w-0 flex-1 wrap-break-word">{item.text}</span>
               <button type="button" className="shrink-0 rounded p-0.5 text-slate-400 hover:text-slate-700" aria-label="Dismiss" onClick={() => dismissToast(item.id)}>
                 <Icon name="close" className="h-4 w-4" />
               </button>

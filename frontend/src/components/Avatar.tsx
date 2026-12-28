@@ -15,6 +15,6 @@ export function Avatar({ name, url, size = 'md', className = '' }: { name?: stri
   )
 }
 
-export function initials(name?: string | null): string {
+function initials(name?: string | null): string {
   return (name ?? '?').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?'
 }

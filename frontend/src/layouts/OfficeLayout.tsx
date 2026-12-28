@@ -254,7 +254,7 @@ export default function OfficeLayout() {
           onBlur={() => setTip(null)}
           aria-label={collapsed ? 'Show menu names' : 'Make menu smaller'}
           aria-expanded={!collapsed}
-          className="absolute -right-3.5 top-[70px] z-10 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-md transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-600"
+          className="absolute -right-3.5 top-17.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-md transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-600"
         >
           <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-4 w-4" />
         </button>

@@ -71,10 +71,13 @@ export const TRUCK_TYPE_OPTIONS = [
   { value: 'CHILL', label: 'Chill' },
 ]
 
+/** Delivery type codes on jobs and trips: F = Frozen, C = Chill, N = Dry. */
+export const DELIVERY_TYPE_LABELS: Record<string, string> = { F: 'Frozen', C: 'Chill', N: 'Dry' }
+
 export function Badge({ value, children }: { value: string; children?: ReactNode }) {
   const cls = STATUS_STYLES[value] ?? 'bg-slate-100 text-slate-700 ring-slate-300'
   const tone = /text-(\w+)-/.exec(cls)?.[1] ?? 'slate'
-  const label = value === 'F' ? 'Frozen' : value === 'C' ? 'Chill' : value === 'N' ? 'Dry' : (TRUCK_TYPE_LABELS[value] ?? value.replaceAll('_', ' '))
+  const label = DELIVERY_TYPE_LABELS[value] ?? TRUCK_TYPE_LABELS[value] ?? value.replaceAll('_', ' ')
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${cls}`}>
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT_STYLES[tone] ?? 'bg-slate-400'}`} />
@@ -356,7 +359,7 @@ export const labelCls = 'mb-1.5 block text-xs font-medium text-slate-700'
 /** Column name: bold and dark, a little smaller than the values. */
 export const thCls = 'h-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[13px] font-semibold text-slate-700 px-3 py-2 first:pl-4 last:pr-4 text-center align-middle'
 /** Table value: one piece of information per cell, on one line. */
-export const tdCls = 'px-3 py-2.5 first:pl-4 last:pr-4 text-sm leading-5 text-slate-700 align-middle whitespace-nowrap'
+export const tdCls = 'px-3 py-2.5 first:pl-4 last:pr-4 text-xs leading-5 text-slate-700 align-middle whitespace-nowrap'
 /** Header (centered like every column name) / cell for amounts, quantities and counts: digits right-aligned so they line up. */
 export const thNumCls = thCls
 export const tdNumCls = `${tdCls} whitespace-nowrap text-right tabular-nums`
